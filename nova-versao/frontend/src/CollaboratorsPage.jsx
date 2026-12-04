@@ -34,6 +34,8 @@ export default function CollaboratorsPage() {
   const [form, setForm] = useState(vazio);
   const [salvando, setSalvando] = useState(false);
   const [arquivo, setArquivo] = useState(null);
+  const [abas, setAbas] = useState([]);
+  const [abaSelecionada, setAbaSelecionada] = useState("0");
   const [analise, setAnalise] = useState(null);
   const [importando, setImportando] = useState(false);
   const fileRef = useRef(null);
@@ -79,12 +81,22 @@ export default function CollaboratorsPage() {
       await carregar();
     } catch (e) { setErro(e.message); }
   }
+  async function selecionarArquivo(file) {
+    setArquivo(file || null); setAnalise(null); setAbas([]); setAbaSelecionada("0");
+    if (!file) return;
+    const nome = file.name.toLocaleLowerCase("pt-BR");
+    if (nome.endsWith(".xls") || nome.endsWith(".xlsx")) {
+      const body = new FormData(); body.append("arquivo", file);
+      try { setAbas(await requisicao("/importacao/abas", { method: "POST", body })); }
+      catch (e) { setErro(e.message); }
+    }
+  }
   async function analisarArquivo() {
     if (!arquivo) { setErro("Selecione um arquivo CSV, XLS ou XLSX."); return; }
     const body = new FormData(); body.append("arquivo", arquivo);
     setErro(""); setAviso(""); setAnalise(null);
     try {
-      const data = await requisicao("/importacao/analisar", { method: "POST", body });
+      const data = await requisicao(`/importacao/analisar?aba=${abaSelecionada}`, { method: "POST", body });
       setAnalise(data);
     } catch (e) { setErro(e.message); }
   }
@@ -97,7 +109,7 @@ export default function CollaboratorsPage() {
         body: JSON.stringify({ registros: analise.importaveis }),
       });
       setAviso(`Importação concluída: ${data.inseridos} inseridos e ${data.atualizados} atualizados.`);
-      setAnalise(null); setArquivo(null); if (fileRef.current) fileRef.current.value = "";
+      setAnalise(null); setArquivo(null); setAbas([]); if (fileRef.current) fileRef.current.value = "";
       await carregar();
     } catch (e) { setErro(e.message); }
     finally { setImportando(false); }
@@ -155,7 +167,8 @@ export default function CollaboratorsPage() {
     <div className="collab-panel import-panel">
       <div className="import-heading"><div className="import-icon"><Upload size={19}/></div><div><h3>Importar colaboradores</h3><p>Envie uma planilha para analisar os registros antes de gravar.</p></div></div>
       <div className="import-controls">
-        <input ref={fileRef} type="file" accept=".csv,.xls,.xlsx" onChange={e => {setArquivo(e.target.files?.[0] || null);setAnalise(null);}}/>
+        <input ref={fileRef} type="file" accept=".csv,.xls,.xlsx" onChange={e => selecionarArquivo(e.target.files?.[0] || null)}/>
+        {abas.length > 1 && <label className="import-sheet-select">Aba da planilha<select value={abaSelecionada} onChange={e => setAbaSelecionada(e.target.value)}>{abas.map((nome, i) => <option key={`${nome}-${i}`} value={i}>{nome}</option>)}</select></label>}
         <button className="collab-button secondary" onClick={analisarArquivo} disabled={!arquivo}><FileSpreadsheet size={16}/> Analisar arquivo</button>
       </div>
       <p className="import-hint">Formatos aceitos: CSV, XLS e XLSX. Cabeçalhos: Nome, Matrícula e Cargo Efetivo. A análise não altera o banco.</p>
