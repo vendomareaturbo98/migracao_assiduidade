@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import CollaboratorsPage from "./CollaboratorsPage.jsx";
 import {
   Activity,
   AlertTriangle,
@@ -14,7 +15,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
+const API_URL = import.meta.env.VITE_API_URL || "";
 
 const navigation = [
   { label: "Visão geral", icon: LayoutDashboard },
@@ -181,7 +182,9 @@ export default function App() {
           </div>
         </header>
 
-        {activePage === "Visão geral" ? (
+        {activePage === "Colaboradores" ? (
+          <CollaboratorsPage />
+        ) : activePage === "Visão geral" ? (
           <div className="dashboard-content">
             <div className="dashboard-heading">
               <div>
