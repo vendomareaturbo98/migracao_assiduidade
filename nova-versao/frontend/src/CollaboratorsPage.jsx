@@ -1,0 +1,183 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertCircle, Check, ChevronDown, Edit2, FileSpreadsheet, Plus, RefreshCw, Search, ToggleLeft, ToggleRight, Upload, UserRound, Users, X } from "lucide-react";
+import "./CollaboratorsPage.css";
+
+const API = import.meta.env.VITE_API_URL || "";
+const vazio = { nome: "", matricula: "", cargo: "" };
+
+async function requisicao(path, options = {}) {
+  const response = await fetch(`${API}/api/colaboradores${path}`, options);
+  if (response.status === 204) return null;
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.erro || data.message || "Não foi possível concluir a operação.");
+  return data;
+}
+
+function baixarCsv(registros) {
+  const celula = (v) => `"${String(v ?? "").replaceAll('"', '""')}"`;
+  const linhas = [["Nome", "Matrícula", "Cargo", "Ativo"], ...registros.map(c => [c.nome, c.matricula, c.cargo, c.ativo ? "Sim" : "Não"])];
+  const csv = "\uFEFF" + linhas.map(l => l.map(celula).join(";")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = "colaboradores.csv"; a.click(); URL.revokeObjectURL(url);
+}
+
+export default function CollaboratorsPage() {
+  const [registros, setRegistros] = useState([]);
+  const [filtro, setFiltro] = useState("ativos");
+  const [busca, setBusca] = useState("");
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState("");
+  const [aviso, setAviso] = useState("");
+  const [modal, setModal] = useState(false);
+  const [editando, setEditando] = useState(null);
+  const [form, setForm] = useState(vazio);
+  const [salvando, setSalvando] = useState(false);
+  const [arquivo, setArquivo] = useState(null);
+  const [analise, setAnalise] = useState(null);
+  const [importando, setImportando] = useState(false);
+  const fileRef = useRef(null);
+
+  async function carregar() {
+    setCarregando(true); setErro("");
+    try {
+      const data = await requisicao(`?ativos=${filtro === "ativos"}`);
+      setRegistros(data);
+    } catch (e) { setErro(e.message); }
+    finally { setCarregando(false); }
+  }
+  useEffect(() => { carregar(); }, [filtro]);
+
+  const filtrados = useMemo(() => {
+    const termo = busca.trim().toLocaleLowerCase("pt-BR");
+    if (!termo) return registros;
+    return registros.filter(c => [c.nome, c.matricula, c.cargo].some(v => String(v ?? "").toLocaleLowerCase("pt-BR").includes(termo)));
+  }, [registros, busca]);
+
+  function abrirNovo() { setEditando(null); setForm(vazio); setModal(true); }
+  function abrirEdicao(c) { setEditando(c); setForm({ nome: c.nome, matricula: c.matricula || "", cargo: c.cargo || "" }); setModal(true); }
+  async function salvar(e) {
+    e.preventDefault(); setSalvando(true); setErro(""); setAviso("");
+    try {
+      await requisicao(editando ? `/${editando.id}` : "", {
+        method: editando ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      setModal(false); setAviso(editando ? "Colaborador atualizado." : "Colaborador cadastrado.");
+      await carregar();
+    } catch (e) { setErro(e.message); }
+    finally { setSalvando(false); }
+  }
+  async function alterarStatus(c) {
+    const ativo = !c.ativo;
+    if (!window.confirm(`${ativo ? "Reativar" : "Inativar"} ${c.nome}?`)) return;
+    setErro(""); setAviso("");
+    try {
+      await requisicao(`/${c.id}/status?ativo=${ativo}`, { method: "PATCH" });
+      setAviso(ativo ? "Colaborador reativado." : "Colaborador inativado.");
+      await carregar();
+    } catch (e) { setErro(e.message); }
+  }
+  async function analisarArquivo() {
+    if (!arquivo) { setErro("Selecione um arquivo CSV, XLS ou XLSX."); return; }
+    const body = new FormData(); body.append("arquivo", arquivo);
+    setErro(""); setAviso(""); setAnalise(null);
+    try {
+      const data = await requisicao("/importacao/analisar", { method: "POST", body });
+      setAnalise(data);
+    } catch (e) { setErro(e.message); }
+  }
+  async function confirmarImportacao() {
+    if (!analise?.importaveis?.length) return;
+    setImportando(true); setErro(""); setAviso("");
+    try {
+      const data = await requisicao("/importacao/confirmar", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ registros: analise.importaveis }),
+      });
+      setAviso(`Importação concluída: ${data.inseridos} inseridos e ${data.atualizados} atualizados.`);
+      setAnalise(null); setArquivo(null); if (fileRef.current) fileRef.current.value = "";
+      await carregar();
+    } catch (e) { setErro(e.message); }
+    finally { setImportando(false); }
+  }
+
+  return <section className="collab-page">
+    <div className="collab-heading">
+      <div><h2>Cadastro de colaboradores</h2><p>Gerencie os registros e mantenha o histórico de participação.</p></div>
+      <div className="collab-actions">
+        <button className="collab-button secondary" onClick={() => baixarCsv(registros)} disabled={!registros.length}><FileSpreadsheet size={16}/> Exportar CSV</button>
+        <button className="collab-button primary" onClick={abrirNovo}><Plus size={17}/> Novo colaborador</button>
+      </div>
+    </div>
+
+    {erro && <div className="collab-alert error"><AlertCircle size={17}/><span>{erro}</span><button onClick={() => setErro("")} aria-label="Fechar"><X size={15}/></button></div>}
+    {aviso && <div className="collab-alert success"><Check size={17}/><span>{aviso}</span><button onClick={() => setAviso("")} aria-label="Fechar"><X size={15}/></button></div>}
+
+    <div className="collab-summary">
+      <div className="collab-summary-icon"><Users size={20}/></div>
+      <div><strong>{registros.length}</strong><span>{filtro === "ativos" ? "colaboradores ativos" : "colaboradores encontrados"}</span></div>
+      <span className="collab-summary-note">Dados carregados da API</span>
+    </div>
+
+    <div className="collab-panel">
+      <div className="collab-toolbar">
+        <div className="collab-search"><Search size={17}/><input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar por nome, matrícula ou cargo"/></div>
+        <div className="collab-filter">
+          <select value={filtro} onChange={e => setFiltro(e.target.value)} aria-label="Filtrar situação">
+            <option value="ativos">Somente ativos</option><option value="todos">Todos os colaboradores</option>
+          </select><ChevronDown size={15}/>
+        </div>
+        <button className="collab-icon-button" onClick={carregar} title="Atualizar lista"><RefreshCw size={16}/></button>
+      </div>
+      <div className="collab-table-wrap">
+        <table className="collab-table">
+          <thead><tr><th>Colaborador</th><th>Matrícula</th><th>Cargo efetivo</th><th>Situação</th><th className="actions-col">Ações</th></tr></thead>
+          <tbody>
+            {carregando ? <tr><td colSpan="5" className="collab-empty">Carregando colaboradores...</td></tr>
+            : filtrados.length === 0 ? <tr><td colSpan="5" className="collab-empty">Nenhum colaborador encontrado.</td></tr>
+            : filtrados.map(c => <tr key={c.id}>
+              <td><div className="collab-person"><span className="collab-avatar"><UserRound size={16}/></span><strong>{c.nome}</strong></div></td>
+              <td>{c.matricula || "—"}</td><td>{c.cargo || "—"}</td>
+              <td><span className={`collab-status ${c.ativo ? "active" : "inactive"}`}>{c.ativo ? "Ativo" : "Inativo"}</span></td>
+              <td><div className="collab-row-actions">
+                <button className="collab-icon-button" onClick={() => abrirEdicao(c)} title="Editar"><Edit2 size={15}/></button>
+                <button className="collab-icon-button" onClick={() => alterarStatus(c)} title={c.ativo ? "Inativar" : "Reativar"}>{c.ativo ? <ToggleRight size={18}/> : <ToggleLeft size={18}/>}</button>
+              </div></td>
+            </tr>)}
+          </tbody>
+        </table>
+      </div>
+      <div className="collab-table-footer"><span>Exibindo {filtrados.length} de {registros.length} registros</span><span>Inativar preserva o histórico</span></div>
+    </div>
+
+    <div className="collab-panel import-panel">
+      <div className="import-heading"><div className="import-icon"><Upload size={19}/></div><div><h3>Importar colaboradores</h3><p>Envie uma planilha para analisar os registros antes de gravar.</p></div></div>
+      <div className="import-controls">
+        <input ref={fileRef} type="file" accept=".csv,.xls,.xlsx" onChange={e => {setArquivo(e.target.files?.[0] || null);setAnalise(null);}}/>
+        <button className="collab-button secondary" onClick={analisarArquivo} disabled={!arquivo}><FileSpreadsheet size={16}/> Analisar arquivo</button>
+      </div>
+      <p className="import-hint">Formatos aceitos: CSV, XLS e XLSX. Cabeçalhos: Nome, Matrícula e Cargo Efetivo. A análise não altera o banco.</p>
+      {analise && <div className="import-review">
+        <div className="review-stats">
+          <div><strong>{analise.importaveis?.length || 0}</strong><span>Importáveis</span></div>
+          <div><strong>{analise.excluidosRju?.length || 0}</strong><span>Excluídos por RJU</span></div>
+          <div><strong>{analise.ambiguos?.length || 0}</strong><span>Ambíguos</span></div>
+        </div>
+        {analise.ambiguos?.length > 0 && <div className="review-warning"><AlertCircle size={16}/><span>Há nomes ambíguos que precisam de revisão. Eles não serão importados automaticamente.</span></div>}
+        <div className="review-actions"><button className="collab-button secondary" onClick={() => setAnalise(null)}>Cancelar análise</button><button className="collab-button primary" onClick={confirmarImportacao} disabled={!analise.importaveis?.length || importando}>{importando ? "Importando..." : `Confirmar ${analise.importaveis?.length || 0} registros`}</button></div>
+      </div>}
+    </div>
+
+    {modal && <div className="collab-modal-backdrop" role="presentation" onMouseDown={e => {if(e.target === e.currentTarget) setModal(false);}}>
+      <form className="collab-modal" onSubmit={salvar}>
+        <div className="modal-heading"><div><h3>{editando ? "Editar colaborador" : "Novo colaborador"}</h3><p>Preencha os dados cadastrais.</p></div><button type="button" className="collab-icon-button" onClick={() => setModal(false)} aria-label="Fechar"><X size={18}/></button></div>
+        <label>Nome completo<input required autoFocus value={form.nome} onChange={e => setForm({...form,nome:e.target.value})} maxLength="250"/></label>
+        <label>Matrícula<input value={form.matricula} onChange={e => setForm({...form,matricula:e.target.value})} maxLength="80"/></label>
+        <label>Cargo efetivo<input required value={form.cargo} onChange={e => setForm({...form,cargo:e.target.value})} maxLength="180"/></label>
+        <div className="modal-actions"><button type="button" className="collab-button secondary" onClick={() => setModal(false)}>Cancelar</button><button className="collab-button primary" disabled={salvando}>{salvando ? "Salvando..." : "Salvar colaborador"}</button></div>
+      </form>
+    </div>}
+  </section>;
+}
