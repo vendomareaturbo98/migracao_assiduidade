@@ -165,7 +165,9 @@ export default function CollaboratorsPage() {
           <div><strong>{analise.excluidosRju?.length || 0}</strong><span>Excluídos por RJU</span></div>
           <div><strong>{analise.ambiguos?.length || 0}</strong><span>Ambíguos</span></div>
         </div>
-        {analise.ambiguos?.length > 0 && <div className="review-warning"><AlertCircle size={16}/><span>Há nomes ambíguos que precisam de revisão. Eles não serão importados automaticamente.</span></div>}
+        {analise.importaveis?.length > 0 && <details className="review-details"><summary>Conferir registros que serão importados</summary><ul className="review-list">{analise.importaveis.map((l, i) => <li key={i}><strong>{l.nome}</strong><span>{l.matricula || "Sem matrícula"} · {l.cargo}</span></li>)}</ul></details>}
+        {analise.ambiguos?.length > 0 && <><div className="review-warning"><AlertCircle size={16}/><span>Os nomes abaixo são ambíguos e não serão importados automaticamente. Revise a planilha e envie novamente após corrigir.</span></div><details className="review-details" open><summary>Ver {analise.ambiguos.length} registros ambíguos</summary><ul className="review-list">{analise.ambiguos.map((l, i) => <li key={i}><strong>{l.nome}</strong><span>{l.matricula || "Sem matrícula"} · {l.cargo}</span></li>)}</ul></details></>}
+        {analise.excluidosRju?.length > 0 && <details className="review-details"><summary>Ver {analise.excluidosRju.length} registros excluídos por RJU</summary><ul className="review-list">{analise.excluidosRju.map((l, i) => <li key={i}><strong>{l.nome}</strong><span>{l.matricula || "Sem matrícula"} · {l.cargo}</span></li>)}</ul></details>}
         <div className="review-actions"><button className="collab-button secondary" onClick={() => setAnalise(null)}>Cancelar análise</button><button className="collab-button primary" onClick={confirmarImportacao} disabled={!analise.importaveis?.length || importando}>{importando ? "Importando..." : `Confirmar ${analise.importaveis?.length || 0} registros`}</button></div>
       </div>}
     </div>
