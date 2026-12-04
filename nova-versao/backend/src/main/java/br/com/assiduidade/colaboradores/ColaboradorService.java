@@ -1,10 +1,15 @@
 package br.com.assiduidade.colaboradores;
 
 import static br.com.assiduidade.colaboradores.ColaboradorDtos.*;
-import java.io.InputStream;
+
+import java.io.*;
+import java.nio.ByteBuffer;
+import java.nio.charset.*;
 import java.text.Normalizer;
 import java.util.*;
 import java.util.regex.Pattern;
+
+import org.apache.commons.csv.*;
 import org.apache.poi.ss.usermodel.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -15,9 +20,11 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 public class ColaboradorService {
     private final JdbcTemplate jdbc;
+    private static final Pattern RJU = Pattern.compile("RJU\\s*$", Pattern.CASE_INSENSITIVE);
     private static final RowMapper<ColaboradorResponse> MAPPER = (rs, n) ->
         new ColaboradorResponse(rs.getLong("id"), rs.getString("nome"), rs.getString("matricula"),
             rs.getString("cargo"), rs.getInt("ativo") == 1);
+
     public ColaboradorService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
     public static String normalizar(String valor) {
@@ -26,39 +33,46 @@ public class ColaboradorService {
             .replaceAll("\\p{M}+", "");
         return s.replaceAll("\\s+", " ").trim();
     }
+
     public List<ColaboradorResponse> listar(boolean ativos) {
         return jdbc.query("SELECT id,nome,matricula,cargo,ativo FROM colaboradores " +
             (ativos ? "WHERE ativo=1 " : "") + "ORDER BY nome", MAPPER);
     }
+
     public ColaboradorResponse buscar(Long id) {
         return jdbc.query("SELECT id,nome,matricula,cargo,ativo FROM colaboradores WHERE id=?", MAPPER, id)
             .stream().findFirst().orElseThrow(() -> new NoSuchElementException("Colaborador não encontrado."));
     }
+
     @Transactional
     public ColaboradorResponse criar(ColaboradorRequest req) {
         String nome=req.nome().trim(), cargo=req.cargo().trim(), chave=normalizar(nome);
-        if (nome.isBlank() || cargo.isBlank()) throw new IllegalArgumentException("Nome e cargo são obrigatórios.");
+        validarNomeCargo(nome,cargo);
         if (existe(chave, null)) throw new IllegalArgumentException("Já existe colaborador com esse nome normalizado.");
         jdbc.update("INSERT INTO colaboradores(nome,nome_chave,matricula,cargo,ativo) VALUES (?,?,?,?,1)",
             nome,chave,vazio(req.matricula()),cargo);
         return porChave(chave);
     }
+
     @Transactional
     public ColaboradorResponse atualizar(Long id, ColaboradorRequest req) {
         buscar(id);
         String nome=req.nome().trim(), cargo=req.cargo().trim(), chave=normalizar(nome);
-        if (nome.isBlank() || cargo.isBlank()) throw new IllegalArgumentException("Nome e cargo são obrigatórios.");
+        validarNomeCargo(nome,cargo);
         if (existe(chave,id)) throw new IllegalArgumentException("Já existe outro colaborador com esse nome.");
         jdbc.update("UPDATE colaboradores SET nome=?,nome_chave=?,matricula=?,cargo=? WHERE id=?",
             nome,chave,vazio(req.matricula()),cargo,id);
         return buscar(id);
     }
+
     @Transactional
     public void alterarStatus(Long id, boolean ativo) {
-        buscar(id); jdbc.update("UPDATE colaboradores SET ativo=? WHERE id=?",ativo?1:0,id);
+        buscar(id);
+        jdbc.update("UPDATE colaboradores SET ativo=? WHERE id=?",ativo?1:0,id);
     }
-    public ResultadoImportacao analisar(MultipartFile arquivo) {
-        List<LinhaImportacao> linhas=ler(arquivo);
+
+    public ResultadoImportacao analisar(MultipartFile arquivo, int aba) {
+        List<LinhaImportacao> linhas = ler(arquivo, aba);
         Map<String,List<LinhaImportacao>> grupos=new LinkedHashMap<>();
         linhas.forEach(l -> grupos.computeIfAbsent(l.chave(),k->new ArrayList<>()).add(l));
         List<LinhaImportacao> excluidos=new ArrayList<>(), ambiguos=new ArrayList<>(), candidatas=new ArrayList<>();
@@ -75,13 +89,17 @@ public class ColaboradorService {
         for (LinhaImportacao l:candidatas) if(qtd.get(l.chave())>1) ambiguos.add(l); else importaveis.add(l);
         return new ResultadoImportacao(importaveis,excluidos,ambiguos);
     }
+
     @Transactional
     public ResumoImportacao importar(List<LinhaImportacao> registros) {
         if(registros==null || registros.isEmpty()) throw new IllegalArgumentException("Nenhum registro importável.");
         int novos=0, atualizados=0; Set<String> chaves=new HashSet<>();
         for(LinhaImportacao l:registros) {
-            String nome=Objects.toString(l.nome(),"").trim(), cargo=Objects.toString(l.cargo(),"").trim(), chave=normalizar(nome);
-            if(nome.isBlank() || cargo.isBlank() || !chave.equals(l.chave()) || !chaves.add(chave))
+            if (l == null) throw new IllegalArgumentException("Registro de importação inválido.");
+            String nome=Objects.toString(l.nome(), "").trim(), cargo=Objects.toString(l.cargo(), "").trim();
+            String chave=normalizar(nome);
+            validarNomeCargo(nome,cargo);
+            if(!chave.equals(l.chave()) || !chaves.add(chave))
                 throw new IllegalArgumentException("Registro inválido ou duplicado na confirmação.");
             if(existe(chave,null)) {
                 jdbc.update("UPDATE colaboradores SET nome=?,matricula=?,cargo=?,ativo=1 WHERE nome_chave=?",
@@ -93,35 +111,83 @@ public class ColaboradorService {
         }
         return new ResumoImportacao(novos,atualizados);
     }
-    private List<LinhaImportacao> ler(MultipartFile arquivo) {
-        if(arquivo==null || arquivo.isEmpty()) throw new IllegalArgumentException("Selecione uma planilha.");
+
+    private List<LinhaImportacao> ler(MultipartFile arquivo, int aba) {
+        if(arquivo==null || arquivo.isEmpty()) throw new IllegalArgumentException("Selecione um arquivo.");
         String nome=Objects.toString(arquivo.getOriginalFilename(),"").toLowerCase(Locale.ROOT);
-        if(!nome.endsWith(".xlsx") && !nome.endsWith(".xls")) throw new IllegalArgumentException("Envie arquivo Excel (.xlsx ou .xls).");
+        try {
+            if(nome.endsWith(".xlsx") || nome.endsWith(".xls")) return lerExcel(arquivo,aba);
+            if(nome.endsWith(".csv")) return lerCsv(arquivo);
+            throw new IllegalArgumentException("Envie arquivo Excel (.xlsx, .xls) ou CSV.");
+        } catch(IllegalArgumentException e) { throw e; }
+        catch(Exception e) { throw new IllegalArgumentException("Não foi possível ler o arquivo. Confira o formato e os cabeçalhos."); }
+    }
+
+    private List<LinhaImportacao> lerExcel(MultipartFile arquivo, int aba) throws IOException {
         try(InputStream in=arquivo.getInputStream(); Workbook wb=WorkbookFactory.create(in)) {
-            Sheet sh=wb.getSheetAt(0); DataFormatter fmt=new DataFormatter(Locale.forLanguageTag("pt-BR"));
-            Row h=sh.getRow(sh.getFirstRowNum()); int cn=coluna(h,fmt,"nome","nome completo");
-            int cm=coluna(h,fmt,"matricula"), cc=coluna(h,fmt,"cargo efetivo","cargo");
-            if(cn<0||cm<0||cc<0) throw new IllegalArgumentException("A planilha precisa conter Nome, Matrícula e Cargo Efetivo.");
+            if(aba<0 || aba>=wb.getNumberOfSheets()) throw new IllegalArgumentException("A aba selecionada não existe.");
+            Sheet sh=wb.getSheetAt(aba);
+            if(sh.getPhysicalNumberOfRows()==0) throw new IllegalArgumentException("A planilha está vazia.");
+            DataFormatter fmt=new DataFormatter(Locale.forLanguageTag("pt-BR"));
+            Row h=sh.getRow(sh.getFirstRowNum());
+            int cn=coluna(h,fmt,"nome","nome completo"), cm=coluna(h,fmt,"matricula"), cc=coluna(h,fmt,"cargo efetivo","cargo");
+            validarCabecalhos(cn,cm,cc);
             List<LinhaImportacao> out=new ArrayList<>();
             for(int i=h.getRowNum()+1;i<=sh.getLastRowNum();i++) {
                 Row r=sh.getRow(i); if(r==null) continue;
-                String n=fmt.formatCellValue(r.getCell(cn)).trim();
-                String m=fmt.formatCellValue(r.getCell(cm)).trim();
-                String c=fmt.formatCellValue(r.getCell(cc)).trim();
-                if(!n.isBlank()) out.add(new LinhaImportacao(n,m,c,normalizar(n)));
+                adicionarSeValida(out,fmt.formatCellValue(r.getCell(cn)),fmt.formatCellValue(r.getCell(cm)),fmt.formatCellValue(r.getCell(cc)));
             }
             return out;
-        } catch(IllegalArgumentException e) { throw e; }
-        catch(Exception e) { throw new IllegalArgumentException("Não foi possível ler a planilha Excel."); }
+        }
+    }
+
+    private List<LinhaImportacao> lerCsv(MultipartFile arquivo) throws IOException {
+        byte[] bytes=arquivo.getBytes();
+        String conteudo;
+        try {
+            CharsetDecoder decoder=StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT);
+            conteudo=decoder.decode(ByteBuffer.wrap(bytes)).toString();
+        } catch(CharacterCodingException e) { conteudo=new String(bytes, StandardCharsets.ISO_8859_1); }
+        if(!conteudo.isEmpty() && conteudo.charAt(0)=='\uFEFF') conteudo=conteudo.substring(1);
+        String primeira=conteudo.lines().findFirst().orElse("");
+        char delimitador=detectarDelimitador(primeira);
+        CSVFormat formato=CSVFormat.DEFAULT.builder().setDelimiter(delimitador).setHeader().setSkipHeaderRecord(true).setIgnoreEmptyLines(true).get();
+        try(CSVParser parser=CSVParser.parse(conteudo,formato)) {
+            Map<String,String> headers=new HashMap<>();
+            for(String h:parser.getHeaderNames()) headers.put(cabecalho(h),h);
+            String nome=resolver(headers,"nome","nomecompleto"), matricula=resolver(headers,"matricula"), cargo=resolver(headers,"cargoefetivo","cargo");
+            if(nome==null || matricula==null || cargo==null) throw new IllegalArgumentException("O CSV precisa conter Nome, Matrícula e Cargo Efetivo.");
+            List<LinhaImportacao> out=new ArrayList<>();
+            for(CSVRecord r:parser) adicionarSeValida(out,r.get(nome),r.get(matricula),r.get(cargo));
+            return out;
+        }
+    }
+
+    private char detectarDelimitador(String linha) {
+        char[] candidatos={';',',','\\t'};
+        char melhor=';'; int maior=-1;
+        for(char c:candidatos){int qtd=0;for(int i=0;i<linha.length();i++)if(linha.charAt(i)==c)qtd++;if(qtd>maior){maior=qtd;melhor=c;}}
+        return melhor;
+    }
+    private void adicionarSeValida(List<LinhaImportacao> out,String n,String m,String c) {
+        String nome=Objects.toString(n,"").trim();
+        if(!nome.isBlank()) out.add(new LinhaImportacao(nome,Objects.toString(m,"").trim(),Objects.toString(c,"").trim(),normalizar(nome)));
+    }
+    private void validarCabecalhos(int n,int m,int c) {
+        if(n<0 || m<0 || c<0) throw new IllegalArgumentException("O arquivo precisa conter Nome, Matrícula e Cargo Efetivo.");
     }
     private int coluna(Row h,DataFormatter f,String... nomes) {
+        if(h==null) return -1;
         Map<String,Integer> m=new HashMap<>();
         for(Cell c:h) m.put(cabecalho(f.formatCellValue(c)),c.getColumnIndex());
         for(String n:nomes) if(m.containsKey(cabecalho(n))) return m.get(cabecalho(n));
         return -1;
     }
+    private String resolver(Map<String,String> headers,String... nomes) {
+        for(String n:nomes){String v=headers.get(cabecalho(n));if(v!=null)return v;} return null;
+    }
     private String cabecalho(String s) { return normalizar(s).replaceAll("[^a-z0-9]",""); }
-    private boolean ehRju(LinhaImportacao l) { return Pattern.compile("RJU\\s*$",Pattern.CASE_INSENSITIVE).matcher(l.cargo()).find(); }
+    private boolean ehRju(LinhaImportacao l) { return l.cargo()!=null && RJU.matcher(l.cargo()).find(); }
     private boolean existe(String chave,Long id) {
         Integer n=id==null?jdbc.queryForObject("SELECT COUNT(*) FROM colaboradores WHERE nome_chave=?",Integer.class,chave):
             jdbc.queryForObject("SELECT COUNT(*) FROM colaboradores WHERE nome_chave=? AND id<>?",Integer.class,chave,id);
@@ -131,4 +197,7 @@ public class ColaboradorService {
         return jdbc.query("SELECT id,nome,matricula,cargo,ativo FROM colaboradores WHERE nome_chave=?",MAPPER,chave).get(0);
     }
     private String vazio(String s) { return s==null?"":s.trim(); }
+    private void validarNomeCargo(String nome,String cargo) {
+        if(nome.isBlank() || cargo.isBlank()) throw new IllegalArgumentException("Nome e cargo são obrigatórios.");
+    }
 }
