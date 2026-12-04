@@ -29,6 +29,7 @@ Verificação: `GET http://localhost:8080/api/health`.
 - `POST /api/colaboradores` — cadastro manual; JSON com `nome`, `matricula` e `cargo`.
 - `PUT /api/colaboradores/{id}` — edição.
 - `PATCH /api/colaboradores/{id}/status?ativo=false` — inativa sem excluir histórico; `ativo=true` reativa.
+- `POST /api/colaboradores/importacao/abas` — multipart com campo `arquivo`; retorna as abas disponíveis de uma planilha Excel.
 - `POST /api/colaboradores/importacao/analisar` — multipart com campo `arquivo` (CSV, XLS ou XLSX) e parâmetro opcional `aba` para Excel. Não grava dados.
 - `POST /api/colaboradores/importacao/confirmar` — recebe `{"registros":[...]}` com os registros aprovados na análise e grava em transação.
 
