@@ -37,7 +37,8 @@ public class ColaboradorController {
         return service.analisar(arquivo, aba);
     }
     @PostMapping("/importacao/confirmar")
-    public ResumoImportacao confirmar(@RequestBody ConfirmacaoImportacao request) {
+    public ResumoImportacao confirmar(@Valid @RequestBody ConfirmacaoImportacao request) {
+        if (request == null) throw new IllegalArgumentException("Informe os registros aprovados para importação.");
         return service.importar(request.registros());
     }
 }
