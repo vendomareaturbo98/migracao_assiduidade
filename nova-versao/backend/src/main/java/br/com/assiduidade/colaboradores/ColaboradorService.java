@@ -71,6 +71,21 @@ public class ColaboradorService {
         jdbc.update("UPDATE colaboradores SET ativo=? WHERE id=?",ativo?1:0,id);
     }
 
+    public List<String> listarAbas(MultipartFile arquivo) {
+        if(arquivo==null || arquivo.isEmpty()) throw new IllegalArgumentException("Selecione um arquivo.");
+        String nome=Objects.toString(arquivo.getOriginalFilename(),"").toLowerCase(Locale.ROOT);
+        if(nome.endsWith(".csv")) return List.of("CSV");
+        if(!nome.endsWith(".xlsx") && !nome.endsWith(".xls"))
+            throw new IllegalArgumentException("Envie arquivo Excel (.xlsx, .xls) ou CSV.");
+        try(InputStream in=arquivo.getInputStream(); Workbook wb=WorkbookFactory.create(in)) {
+            List<String> abas=new ArrayList<>();
+            for(int i=0;i<wb.getNumberOfSheets();i++) abas.add(wb.getSheetName(i));
+            return abas;
+        } catch(Exception e) {
+            throw new IllegalArgumentException("Não foi possível identificar as abas da planilha.");
+        }
+    }
+
     public ResultadoImportacao analisar(MultipartFile arquivo, int aba) {
         List<LinhaImportacao> linhas = ler(arquivo, aba);
         Map<String,List<LinhaImportacao>> grupos=new LinkedHashMap<>();
