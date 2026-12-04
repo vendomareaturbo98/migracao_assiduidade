@@ -31,6 +31,11 @@ public class ColaboradorController {
     @PatchMapping("/{id}/status")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void alterarStatus(@PathVariable Long id, @RequestParam boolean ativo) { service.alterarStatus(id, ativo); }
+    @PostMapping(value="/importacao/abas", consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
+    public List<String> listarAbas(@RequestPart("arquivo") MultipartFile arquivo) {
+        return service.listarAbas(arquivo);
+    }
+
     @PostMapping(value="/importacao/analisar", consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResultadoImportacao analisar(@RequestPart("arquivo") MultipartFile arquivo,
                                          @RequestParam(defaultValue="0") int aba) {
