@@ -164,7 +164,7 @@ public class ColaboradorService {
     }
 
     private char detectarDelimitador(String linha) {
-        char[] candidatos={';',',','\\t'};
+        char[] candidatos={';',',','\t'};
         char melhor=';'; int maior=-1;
         for(char c:candidatos){int qtd=0;for(int i=0;i<linha.length();i++)if(linha.charAt(i)==c)qtd++;if(qtd>maior){maior=qtd;melhor=c;}}
         return melhor;
