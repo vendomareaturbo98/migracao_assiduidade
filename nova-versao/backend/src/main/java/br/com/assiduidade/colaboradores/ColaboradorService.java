@@ -71,6 +71,43 @@ public class ColaboradorService {
         jdbc.update("UPDATE colaboradores SET ativo=? WHERE id=?",ativo?1:0,id);
     }
 
+    @Transactional
+    public void excluir(Long id) {
+        buscar(id);
+        List<Map<String, Object>> referencias = jdbc.queryForList("""
+            SELECT tc.table_schema, tc.table_name, kcu.column_name
+            FROM information_schema.table_constraints tc
+            JOIN information_schema.key_column_usage kcu
+              ON tc.constraint_catalog = kcu.constraint_catalog
+             AND tc.constraint_schema = kcu.constraint_schema
+             AND tc.constraint_name = kcu.constraint_name
+             AND tc.table_schema = kcu.table_schema
+             AND tc.table_name = kcu.table_name
+            JOIN information_schema.constraint_column_usage ccu
+              ON tc.constraint_catalog = ccu.constraint_catalog
+             AND tc.constraint_schema = ccu.constraint_schema
+             AND tc.constraint_name = ccu.constraint_name
+            WHERE tc.constraint_type = 'FOREIGN KEY'
+              AND ccu.table_schema = 'public'
+              AND ccu.table_name = 'colaboradores'
+              AND ccu.column_name = 'id'
+            """);
+        for (Map<String, Object> ref : referencias) {
+            String schema = Objects.toString(ref.get("table_schema"));
+            String tabela = Objects.toString(ref.get("table_name"));
+            String coluna = Objects.toString(ref.get("column_name"));
+            String sql = "SELECT EXISTS (SELECT 1 FROM \"" + schema.replace("\"", "\"\"")
+                + "\".\"" + tabela.replace("\"", "\"\"") + "\" WHERE \""
+                + coluna.replace("\"", "\"\"") + "\" = ?)";
+            Boolean possuiVinculo = jdbc.queryForObject(sql, Boolean.class, id);
+            if (Boolean.TRUE.equals(possuiVinculo)) {
+                throw new IllegalArgumentException(
+                    "Não é possível excluir este colaborador porque existem registros vinculados ao seu histórico. Inative o cadastro para preservá-los.");
+            }
+        }
+        jdbc.update("DELETE FROM colaboradores WHERE id=?", id);
+    }
+
     public List<String> listarAbas(MultipartFile arquivo) {
         if(arquivo==null || arquivo.isEmpty()) throw new IllegalArgumentException("Selecione um arquivo.");
         String nome=Objects.toString(arquivo.getOriginalFilename(),"").toLowerCase(Locale.ROOT);
