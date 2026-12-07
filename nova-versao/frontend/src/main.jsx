@@ -1,10 +1,12 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App.jsx";
+import AttendancePage from "./AttendancePage.jsx";
 import "./styles/global.css";
 
+const isAttendancePage = window.location.pathname.replace(/\/$/, "") === "/presenca";
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <App />
+    {isAttendancePage ? <AttendancePage /> : <App />}
   </React.StrictMode>
 );
