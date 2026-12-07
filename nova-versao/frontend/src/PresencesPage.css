@@ -5,3 +5,15 @@
 .presence-action.add{background:#edf7f2;color:#28765d;border-color:#d5ebdf}
 .presence-action.remove{background:#fff0f1;color:#a23e4b;border-color:#f3d9dc}
 .presence-action:disabled{opacity:.55;cursor:wait}
+
+.presence-tabs{display:flex;gap:8px;border-bottom:1px solid var(--gelo-line);padding-bottom:8px}
+.presence-tabs button{padding:9px 13px;border:1px solid var(--gelo-line);border-radius:8px;background:#fff;color:var(--muted);font-size:11px;font-weight:650;cursor:pointer}
+.presence-tabs button.active{border-color:var(--pri);background:var(--pri);color:#fff}
+.presence-input{width:100%;min-height:39px;padding:9px 10px;border:1px solid var(--gelo-line);border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-size:11px}
+.presence-candidate-list{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto}
+.presence-candidate-list button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:10px;border:1px solid var(--gelo-line);border-radius:8px;background:#fff;text-align:left;cursor:pointer}
+.presence-candidate-list button.selected{border-color:var(--pri);background:#f3f6fb}
+.presence-candidate-list strong{color:var(--ink);font-size:11px}
+.presence-candidate-list span,.presence-selected{color:var(--muted);font-size:10px}
+.presence-selected{padding:10px;border-radius:8px;background:#f5f7fa;color:var(--ink)}
+.presence-submit{align-self:flex-start;background:var(--pri);color:#fff;border-color:var(--pri)}
