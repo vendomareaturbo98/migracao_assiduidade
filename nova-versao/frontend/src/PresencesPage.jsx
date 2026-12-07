@@ -26,6 +26,13 @@ export default function PresencesPage() {
   const [alterando, setAlterando] = useState("");
   const [erro, setErro] = useState("");
   const [sucesso, setSucesso] = useState("");
+  const [aba, setAba] = useState("lista");
+  const [colaboradores, setColaboradores] = useState([]);
+  const [buscaNaoElegivel, setBuscaNaoElegivel] = useState("");
+  const [selecionadoNaoElegivel, setSelecionadoNaoElegivel] = useState(null);
+  const [motivoNaoElegivel, setMotivoNaoElegivel] = useState("");
+  const [buscandoColaboradores, setBuscandoColaboradores] = useState(false);
+  const [salvandoNaoElegivel, setSalvandoNaoElegivel] = useState(false);
 
   async function carregarTreinamentos() {
     setCarregando(true);
@@ -65,6 +72,15 @@ export default function PresencesPage() {
   }
 
   useEffect(() => { carregarTreinamentos(); }, []);
+
+  useEffect(() => {
+    if (!treinamentoId) return;
+    setBuscandoColaboradores(true);
+    api("/colaboradores?ativos=false")
+      .then(dados => setColaboradores((dados || []).filter(c => c.ativo)))
+      .catch(e => setErro(e.message))
+      .finally(() => setBuscandoColaboradores(false));
+  }, [treinamentoId]);
 
   function selecionarTreinamento(id) {
     setTreinamentoId(id);
@@ -112,6 +128,43 @@ export default function PresencesPage() {
   }, [lista, busca]);
 
   const pendentes = (lista?.totalElegiveis || 0) - (lista?.totalPresentes || 0);
+  const idsJaListados = new Set((lista?.participantes || []).map(p => String(p.colaboradorId || "")));
+  const candidatosNaoElegiveis = colaboradores.filter(c => {
+    const termo = buscaNaoElegivel.trim().toLocaleLowerCase("pt-BR");
+    return !idsJaListados.has(String(c.id)) &&
+      (!termo || [c.nome, c.matricula, c.cargo].some(v => String(v || "").toLocaleLowerCase("pt-BR").includes(termo)));
+  });
+
+  async function adicionarNaoElegivel() {
+    if (!selecionadoNaoElegivel) {
+      setErro("Selecione um colaborador para continuar.");
+      return;
+    }
+    if (!motivoNaoElegivel.trim()) {
+      setErro("O motivo da inclusão é obrigatório.");
+      return;
+    }
+    setSalvandoNaoElegivel(true);
+    setErro("");
+    setSucesso("");
+    try {
+      await api(`/presencas/treinamentos/${treinamentoId}/nao-elegiveis`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ colaboradorId: selecionadoNaoElegivel.id, motivo: motivoNaoElegivel.trim() }),
+      });
+      await carregarParticipantes(treinamentoId);
+      setSucesso(`${selecionadoNaoElegivel.nome} foi incluído(a) neste treinamento. A elegibilidade original foi mantida.`);
+      setSelecionadoNaoElegivel(null);
+      setMotivoNaoElegivel("");
+      setBuscaNaoElegivel("");
+      setAba("lista");
+    } catch (e) {
+      setErro(e.message);
+    } finally {
+      setSalvandoNaoElegivel(false);
+    }
+  }
 
   return (
     <section className="presence-page">
@@ -142,8 +195,48 @@ export default function PresencesPage() {
         </label>
       </section>
 
+      {lista && (
+        <div className="presence-tabs">
+          <button className={aba === "lista" ? "active" : ""} onClick={() => setAba("lista")}>Lista de presenças</button>
+          <button className={aba === "nao-elegivel" ? "active" : ""} onClick={() => setAba("nao-elegivel")}>Adicionar não elegível</button>
+        </div>
+      )}
+
       {carregando ? (
         <div className="presence-empty">Carregando treinamentos...</div>
+      ) : lista && aba === "nao-elegivel" ? (
+        <section className="presence-panel">
+          <div>
+            <h3>Adicionar colaborador não elegível</h3>
+            <p className="presence-footnote">A inclusão vale somente para este treinamento e não altera a elegibilidade original.</p>
+          </div>
+          <label className="presence-field">
+            Buscar colaborador por nome, matrícula ou cargo
+            <input className="presence-input" value={buscaNaoElegivel} onChange={e => { setBuscaNaoElegivel(e.target.value); setSelecionadoNaoElegivel(null); }} placeholder="Digite o nome ou a matrícula"/>
+          </label>
+          {buscandoColaboradores ? <div className="presence-empty">Carregando colaboradores...</div> : (
+            <div className="presence-candidate-list">
+              {candidatosNaoElegiveis.slice(0, 30).map(c => (
+                <button key={c.id} className={selecionadoNaoElegivel?.id === c.id ? "selected" : ""} onClick={() => setSelecionadoNaoElegivel(c)}>
+                  <strong>{c.nome}</strong><span>Matrícula: {c.matricula || "—"} · {c.cargo}</span>
+                </button>
+              ))}
+              {!candidatosNaoElegiveis.length && <p className="presence-empty">Nenhum colaborador disponível encontrado.</p>}
+            </div>
+          )}
+          {selecionadoNaoElegivel && (
+            <>
+              <div className="presence-selected"><strong>Selecionado:</strong> {selecionadoNaoElegivel.nome} — matrícula {selecionadoNaoElegivel.matricula || "—"}</div>
+              <label className="presence-field">
+                Motivo da inclusão (obrigatório)
+                <textarea className="presence-input" rows="3" value={motivoNaoElegivel} onChange={e => setMotivoNaoElegivel(e.target.value)} placeholder="Descreva a justificativa administrativa"/>
+              </label>
+              <button className="presence-button presence-submit" onClick={adicionarNaoElegivel} disabled={salvandoNaoElegivel}>
+                {salvandoNaoElegivel ? "Salvando..." : "Adicionar presença neste treinamento"}
+              </button>
+            </>
+          )}
+        </section>
       ) : lista ? (
         <>
           <div className="presence-summary">
