@@ -221,11 +221,11 @@ export default function CollaboratorsPage() {
 
   return <section className="collab-page">
     <div className="collab-heading">
-      <div><h2>Cadastro de colaboradores</h2><p>Gerencie os registros e mantenha o histórico de participação.</p></div>
-      <div className="collab-actions">
+      <div><h2>{abaInterna === "afastamentos" ? "Afastamentos dos colaboradores" : "Cadastro de colaboradores"}</h2><p>{abaInterna === "afastamentos" ? "Registre e acompanhe os períodos de afastamento." : "Gerencie os registros e mantenha o histórico de participação."}</p></div>
+      {abaInterna === "colaboradores" && <div className="collab-actions">
         <button className="collab-button secondary" onClick={() => baixarCsv(registros)} disabled={!registros.length}><FileSpreadsheet size={16}/> Exportar CSV</button>
         <button className="collab-button primary" onClick={abrirNovo}><Plus size={17}/> Novo colaborador</button>
-      </div>
+      </div>}
     </div>
 
     {erro && <div className="collab-alert error"><AlertCircle size={17}/><span>{erro}</span><button onClick={() => setErro("")} aria-label="Fechar"><X size={15}/></button></div>}
