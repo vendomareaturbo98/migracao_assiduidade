@@ -28,6 +28,10 @@ public class ColaboradorController {
     public ColaboradorResponse atualizar(@PathVariable Long id, @Valid @RequestBody ColaboradorRequest request) {
         return service.atualizar(id, request);
     }
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void excluir(@PathVariable Long id) { service.excluir(id); }
+
     @PatchMapping("/{id}/status")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void alterarStatus(@PathVariable Long id, @RequestParam boolean ativo) { service.alterarStatus(id, ativo); }
