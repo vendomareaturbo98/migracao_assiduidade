@@ -10,12 +10,14 @@ public final class PresencaExternaDtos {
     private PresencaExternaDtos() {}
 
     public record ConsultaRequest(
+        @NotBlank String nome,
         @NotBlank String matricula,
         @NotBlank String cargo,
         @NotBlank String vinculo
     ) {}
 
     public record ConfirmacaoRequest(
+        @NotBlank String nome,
         @NotBlank String matricula,
         @NotBlank String cargo,
         @NotBlank String vinculo,
