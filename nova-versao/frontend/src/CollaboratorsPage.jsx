@@ -231,7 +231,8 @@ export default function CollaboratorsPage() {
     {erro && <div className="collab-alert error"><AlertCircle size={17}/><span>{erro}</span><button onClick={() => setErro("")} aria-label="Fechar"><X size={15}/></button></div>}
     {aviso && <div className="collab-alert success"><Check size={17}/><span>{aviso}</span><button onClick={() => setAviso("")} aria-label="Fechar"><X size={15}/></button></div>}
 
-    <div className="collab-subtabs"><button className={abaInterna === "colaboradores" ? "active" : ""} onClick={() => setAbaInterna("colaboradores")}>Colaboradores</button><button className={abaInterna === "afastamentos" ? "active" : ""} onClick={() => setAbaInterna("afastamentos")}>Afastamentos</button></div>\n    {abaInterna === "afastamentos" ? <AfastamentosTab /> : <>\n    <div className="collab-summary">
+    <div className="collab-subtabs"><button className={abaInterna === "colaboradores" ? "active" : ""} onClick={() => setAbaInterna("colaboradores")}>Colaboradores</button><button className={abaInterna === "afastamentos" ? "active" : ""} onClick={() => setAbaInterna("afastamentos")}>Afastamentos</button></div>
+    {abaInterna === "afastamentos" ? <AfastamentosTab /> : <>\n    <div className="collab-summary">
       <div className="collab-summary-icon"><Users size={20}/></div>
       <div><strong>{registros.length}</strong><span>{filtro === "ativos" ? "colaboradores ativos" : "colaboradores encontrados"}</span></div>
       <span className="collab-summary-note">Dados carregados da API</span>
@@ -301,7 +302,8 @@ export default function CollaboratorsPage() {
       </div>}
     </div>
 
-    </>}\n    {confirmacaoExclusao && <div className="collab-modal-backdrop" role="presentation" onMouseDown={e => {if(e.target === e.currentTarget && !excluindo) setConfirmacaoExclusao(null);}}>
+    </>}
+    {confirmacaoExclusao && <div className="collab-modal-backdrop" role="presentation" onMouseDown={e => {if(e.target === e.currentTarget && !excluindo) setConfirmacaoExclusao(null);}}>
       <div className="collab-modal confirm-delete-modal" role="dialog" aria-modal="true" aria-labelledby="delete-title">
         <div className="modal-heading"><div><h3 id="delete-title">Confirmar exclusão definitiva</h3><p>Esta ação removerá o cadastro do banco de dados.</p></div><button type="button" className="collab-icon-button" onClick={() => setConfirmacaoExclusao(null)} disabled={excluindo} aria-label="Fechar"><X size={18}/></button></div>
         <p>Tem certeza de que deseja excluir <strong>{confirmacaoExclusao.nome}</strong> definitivamente? Essa ação não poderá ser desfeita.</p>
