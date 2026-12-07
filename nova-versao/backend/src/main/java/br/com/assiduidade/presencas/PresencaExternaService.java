@@ -30,8 +30,12 @@ public class PresencaExternaService {
         this.jdbc = jdbc;
     }
 
-    private String validarIdentificacao(String matricula, String cargo, String vinculo) {
+    private String validarIdentificacao(String nome, String matricula, String cargo, String vinculo) {
+        String nomeInformado = nome == null ? "" : nome.trim();
         String valor = matricula == null ? "" : matricula.trim();
+        if (nomeInformado.isBlank()) {
+            throw new IllegalArgumentException("Informe seu nome completo.");
+        }
         if (valor.isBlank()) {
             throw new IllegalArgumentException("Informe sua matrícula.");
         }
@@ -55,8 +59,8 @@ public class PresencaExternaService {
         return valor;
     }
 
-    public ConsultaResponse consultar(String matricula, String cargo, String vinculo) {
-        String valor = validarIdentificacao(matricula, cargo, vinculo);
+    public ConsultaResponse consultar(String nome, String matricula, String cargo, String vinculo) {
+        String valor = validarIdentificacao(nome, matricula, cargo, vinculo);
         LocalDate hoje = LocalDate.now(FUSO_BRASIL);
 
         List<TreinamentoDisponivel> treinamentos = jdbc.query(
@@ -97,8 +101,9 @@ public class PresencaExternaService {
         if (request == null || request.treinamentoId() == null) {
             throw new IllegalArgumentException("Treinamento inválido.");
         }
+        String nome = request.nome() == null ? "" : request.nome().trim();
         String matricula = validarIdentificacao(
-            request.matricula(), request.cargo(), request.vinculo()
+            nome, request.matricula(), request.cargo(), request.vinculo()
         );
         LocalDate hoje = LocalDate.now(FUSO_BRASIL);
 
@@ -121,13 +126,15 @@ public class PresencaExternaService {
 
         Long membroId = jdbc.queryForObject(
             """
-            INSERT INTO membros_externos (matricula, cargo, vinculo)
-            VALUES (?, ?, ?)
+            INSERT INTO membros_externos (matricula, nome, cargo, vinculo)
+            VALUES (?, ?, ?, ?)
             ON CONFLICT (matricula) DO UPDATE
-                SET cargo = EXCLUDED.cargo, vinculo = EXCLUDED.vinculo
+                SET nome = EXCLUDED.nome,
+                    cargo = EXCLUDED.cargo,
+                    vinculo = EXCLUDED.vinculo
             RETURNING id
             """,
-            Long.class, matricula, request.cargo(), request.vinculo()
+            Long.class, matricula, nome, request.cargo(), request.vinculo()
         );
 
         int alteradas = jdbc.update(
