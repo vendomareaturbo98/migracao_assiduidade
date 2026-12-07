@@ -97,7 +97,7 @@ export default function CollaboratorsPage() {
   }
 
   async function selecionarArquivo(file) {
-    setArquivo(file || null); setAnalise(null); setAbas([]); setAbaSelecionada("0");
+    setArquivo(file || null); setAnalise(null); setSelecionadosAmbiguos({}); setAbas([]); setAbaSelecionada("0");
     if (!file) return;
     const nome = file.name.toLocaleLowerCase("pt-BR");
     if (nome.endsWith(".xls") || nome.endsWith(".xlsx")) {
@@ -203,7 +203,7 @@ export default function CollaboratorsPage() {
           {[...new Map(analise.ambiguos.map(l => [l.chave, analise.ambiguos.filter(x => x.chave === l.chave)])).values()].map((grupo, i) => <div className="duplicate-group" key={grupo[0].chave || i}>
             <strong>{grupo[0].nome}</strong>
             {grupo.map((l, j) => <label className="duplicate-option" key={j}>
-              <input type="radio" name={`duplicado-${i}`} checked={selecionadosAmbiguos[grupo[0].chave]?.matricula === l.matricula && selecionadosAmbiguos[grupo[0].chave]?.cargo === l.cargo}
+              <input type="radio" name={`duplicado-${i}`} checked={selecionadosAmbiguos[grupo[0].chave] === l}
                 onChange={() => setSelecionadosAmbiguos(prev => ({...prev, [grupo[0].chave]: l}))}/>
               <span>{l.matricula || "Sem matrícula"} · {l.cargo}</span>
             </label>)}
