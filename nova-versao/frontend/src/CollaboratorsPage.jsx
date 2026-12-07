@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Check, ChevronDown, Edit2, FileSpreadsheet, Plus, RefreshCw, Search, ToggleLeft, ToggleRight, Upload, UserRound, Users, X } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, Edit2, FileSpreadsheet, Plus, RefreshCw, Search, ToggleLeft, ToggleRight, Trash2, Upload, UserRound, Users, X } from "lucide-react";
 import "./CollaboratorsPage.css";
 
 const API = import.meta.env.VITE_API_URL || "";
@@ -38,6 +38,9 @@ export default function CollaboratorsPage() {
   const [abaSelecionada, setAbaSelecionada] = useState("0");
   const [analise, setAnalise] = useState(null);
   const [importando, setImportando] = useState(false);
+  const [selecionadosAmbiguos, setSelecionadosAmbiguos] = useState({});
+  const [confirmacaoExclusao, setConfirmacaoExclusao] = useState(null);
+  const [excluindo, setExcluindo] = useState(false);
   const fileRef = useRef(null);
 
   async function carregar() {
@@ -81,6 +84,18 @@ export default function CollaboratorsPage() {
       await carregar();
     } catch (e) { setErro(e.message); }
   }
+  async function excluirColaborador() {
+    if (!confirmacaoExclusao) return;
+    setExcluindo(true); setErro(""); setAviso("");
+    try {
+      await requisicao(`/${confirmacaoExclusao.id}`, { method: "DELETE" });
+      setAviso("Colaborador excluído definitivamente.");
+      setConfirmacaoExclusao(null);
+      await carregar();
+    } catch (e) { setErro(e.message); }
+    finally { setExcluindo(false); }
+  }
+
   async function selecionarArquivo(file) {
     setArquivo(file || null); setAnalise(null); setAbas([]); setAbaSelecionada("0");
     if (!file) return;
@@ -101,15 +116,17 @@ export default function CollaboratorsPage() {
     } catch (e) { setErro(e.message); }
   }
   async function confirmarImportacao() {
-    if (!analise?.importaveis?.length) return;
+    const escolhidos = Object.values(selecionadosAmbiguos).filter(Boolean);
+    const registros = [...(analise?.importaveis || []), ...escolhidos];
+    if (!registros.length) return;
     setImportando(true); setErro(""); setAviso("");
     try {
       const data = await requisicao("/importacao/confirmar", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ registros: analise.importaveis }),
+        body: JSON.stringify({ registros }),
       });
       setAviso(`Importação concluída: ${data.inseridos} inseridos e ${data.atualizados} atualizados.`);
-      setAnalise(null); setArquivo(null); setAbas([]); if (fileRef.current) fileRef.current.value = "";
+      setAnalise(null); setSelecionadosAmbiguos({}); setArquivo(null); setAbas([]); if (fileRef.current) fileRef.current.value = "";
       await carregar();
     } catch (e) { setErro(e.message); }
     finally { setImportando(false); }
@@ -156,6 +173,7 @@ export default function CollaboratorsPage() {
               <td><div className="collab-row-actions">
                 <button className="collab-icon-button" onClick={() => abrirEdicao(c)} title="Editar"><Edit2 size={15}/></button>
                 <button className="collab-icon-button" onClick={() => alterarStatus(c)} title={c.ativo ? "Inativar" : "Reativar"}>{c.ativo ? <ToggleRight size={18}/> : <ToggleLeft size={18}/>}</button>
+                <button className="collab-icon-button danger" onClick={() => setConfirmacaoExclusao(c)} title="Excluir definitivamente"><Trash2 size={15}/></button>
               </div></td>
             </tr>)}
           </tbody>
@@ -178,13 +196,32 @@ export default function CollaboratorsPage() {
           <div><strong>{analise.excluidosRju?.length || 0}</strong><span>Excluídos por RJU</span></div>
           <div><strong>{analise.ambiguos?.length || 0}</strong><span>Ambíguos</span></div>
         </div>
-        {analise.importaveis?.length > 0 && <details className="review-details"><summary>Conferir registros que serão importados</summary><ul className="review-list">{analise.importaveis.map((l, i) => <li key={i}><strong>{l.nome}</strong><span>{l.matricula || "Sem matrícula"} · {l.cargo}</span></li>)}</ul></details>}
-        {analise.ambiguos?.length > 0 && <><div className="review-warning"><AlertCircle size={16}/><span>Os nomes abaixo são ambíguos e não serão importados automaticamente. Revise a planilha e envie novamente após corrigir.</span></div><details className="review-details" open><summary>Ver {analise.ambiguos.length} registros ambíguos</summary><ul className="review-list">{analise.ambiguos.map((l, i) => <li key={i}><strong>{l.nome}</strong><span>{l.matricula || "Sem matrícula"} · {l.cargo}</span></li>)}</ul></details></>}
+        {analise.importaveis?.length > 0 && <details className="review-details"><summary>Conferir registros que serão importados</summary><ul className="review-list">{analise.importaveis.map((l, i) => <li key={i}><strong>{l.nome}</strong><span>{l.matricula || "Sem matrícula"} · {l.cargo}</span><button type="button" className="remove-import-item" onClick={() => setAnalise(prev => ({...prev, importaveis: prev.importaveis.filter((_, index) => index !== i)}))}>Remover</button></li>)}</ul></details>}
+        {analise.ambiguos?.length > 0 && <div className="review-details">
+          <strong className="review-section-title">Duplicidades — escolha um registro por nome</strong>
+          <p className="review-help">Selecione qual versão deverá entrar na lista de importação. Se não selecionar, nenhuma versão desse nome será importada.</p>
+          {[...new Map(analise.ambiguos.map(l => [l.chave, analise.ambiguos.filter(x => x.chave === l.chave)])).values()].map((grupo, i) => <div className="duplicate-group" key={grupo[0].chave || i}>
+            <strong>{grupo[0].nome}</strong>
+            {grupo.map((l, j) => <label className="duplicate-option" key={j}>
+              <input type="radio" name={`duplicado-${i}`} checked={selecionadosAmbiguos[grupo[0].chave]?.matricula === l.matricula && selecionadosAmbiguos[grupo[0].chave]?.cargo === l.cargo}
+                onChange={() => setSelecionadosAmbiguos(prev => ({...prev, [grupo[0].chave]: l}))}/>
+              <span>{l.matricula || "Sem matrícula"} · {l.cargo}</span>
+            </label>)}
+          </div>)}
+        </div>}
         {analise.excluidosRju?.length > 0 && <details className="review-details"><summary>Ver {analise.excluidosRju.length} registros excluídos por RJU</summary><ul className="review-list">{analise.excluidosRju.map((l, i) => <li key={i}><strong>{l.nome}</strong><span>{l.matricula || "Sem matrícula"} · {l.cargo}</span></li>)}</ul></details>}
-        <div className="review-actions"><button className="collab-button secondary" onClick={() => setAnalise(null)}>Cancelar análise</button><button className="collab-button primary" onClick={confirmarImportacao} disabled={!analise.importaveis?.length || importando}>{importando ? "Importando..." : `Confirmar ${analise.importaveis?.length || 0} registros`}</button></div>
+        <div className="review-actions"><button className="collab-button secondary" onClick={() => {setAnalise(null); setSelecionadosAmbiguos({});}}>Cancelar análise</button><button className="collab-button primary" onClick={confirmarImportacao} disabled={(!(analise.importaveis?.length) && !Object.values(selecionadosAmbiguos).some(Boolean)) || importando}>{importando ? "Importando..." : `Confirmar ${(analise.importaveis?.length || 0) + Object.values(selecionadosAmbiguos).filter(Boolean).length} registros`}</button></div>
       </div>}
     </div>
 
+    {confirmacaoExclusao && <div className="collab-modal-backdrop" role="presentation" onMouseDown={e => {if(e.target === e.currentTarget && !excluindo) setConfirmacaoExclusao(null);}}>
+      <div className="collab-modal confirm-delete-modal" role="dialog" aria-modal="true" aria-labelledby="delete-title">
+        <div className="modal-heading"><div><h3 id="delete-title">Confirmar exclusão definitiva</h3><p>Esta ação removerá o cadastro do banco de dados.</p></div><button type="button" className="collab-icon-button" onClick={() => setConfirmacaoExclusao(null)} disabled={excluindo} aria-label="Fechar"><X size={18}/></button></div>
+        <p>Tem certeza de que deseja excluir <strong>{confirmacaoExclusao.nome}</strong> definitivamente? Essa ação não poderá ser desfeita.</p>
+        <p className="delete-warning">Se houver afastamentos, treinamentos, presenças ou outros registros vinculados, o sistema bloqueará a exclusão para preservar o histórico. Nesse caso, utilize a opção de inativar.</p>
+        <div className="modal-actions"><button type="button" className="collab-button secondary" onClick={() => setConfirmacaoExclusao(null)} disabled={excluindo}>Cancelar</button><button type="button" className="collab-button danger-button" onClick={excluirColaborador} disabled={excluindo}>{excluindo ? "Excluindo..." : "Confirmar exclusão"}</button></div>
+      </div>
+    </div>}
     {modal && <div className="collab-modal-backdrop" role="presentation" onMouseDown={e => {if(e.target === e.currentTarget) setModal(false);}}>
       <form className="collab-modal" onSubmit={salvar}>
         <div className="modal-heading"><div><h3>{editando ? "Editar colaborador" : "Novo colaborador"}</h3><p>Preencha os dados cadastrais.</p></div><button type="button" className="collab-icon-button" onClick={() => setModal(false)} aria-label="Fechar"><X size={18}/></button></div>
