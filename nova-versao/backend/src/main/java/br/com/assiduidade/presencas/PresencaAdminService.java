@@ -40,7 +40,20 @@ public class PresencaAdminService {
                 ON p.treinamento_id = e.treinamento_id
                AND p.colaborador_id = e.colaborador_id
             WHERE e.treinamento_id = ?
-            ORDER BY c.nome
+            UNION
+            SELECT c.id AS colaborador_id, c.nome, c.matricula, c.cargo,
+                   COALESCE(p.presente, 0) = 1 AS presente,
+                   p.atualizado_em, COALESCE(p.observacao, '') AS observacao
+            FROM presencas p
+            INNER JOIN colaboradores c ON c.id = p.colaborador_id
+            WHERE p.treinamento_id = ?
+              AND p.presente = 1
+              AND NOT EXISTS (
+                  SELECT 1 FROM elegibilidade e
+                  WHERE e.treinamento_id = p.treinamento_id
+                    AND e.colaborador_id = p.colaborador_id
+              )
+            ORDER BY nome
             """,
             (rs, row) -> new ParticipanteResponse(
                 "COLABORADOR",
@@ -54,7 +67,7 @@ public class PresencaAdminService {
                 rs.getString("atualizado_em"),
                 rs.getString("observacao")
             ),
-            treinamentoId
+            treinamentoId, treinamentoId
         ));
 
         participantes.addAll(jdbc.query(
@@ -124,8 +137,8 @@ public class PresencaAdminService {
                 "SELECT COUNT(*) FROM elegibilidade WHERE treinamento_id=? AND colaborador_id=?",
                 Integer.class, treinamentoId, request.participanteId()
             );
-            if (elegivel == null || elegivel == 0) {
-                throw new IllegalArgumentException("Colaborador não é elegível para este treinamento.");
+            if ((elegivel == null || elegivel == 0) && Boolean.TRUE.equals(request.presente())) {
+                throw new IllegalArgumentException("Para incluir um colaborador não elegível, utilize a aba específica.");
             }
             matricula = jdbc.query(
                 "SELECT COALESCE(matricula, '') FROM colaboradores WHERE id=?",
@@ -202,4 +215,41 @@ public class PresencaAdminService {
             acao, request.motivo().trim()
         );
     }
+    @Transactional
+    public void adicionarColaboradorNaoElegivel(Long treinamentoId, Long colaboradorId, String motivo) {
+        if (colaboradorId == null || motivo == null || motivo.isBlank()) {
+            throw new IllegalArgumentException("Informe o colaborador e o motivo da inclusão.");
+        }
+        if (jdbc.queryForObject("SELECT COUNT(*) FROM treinamentos WHERE id = ?", Integer.class, treinamentoId) == 0) {
+            throw new NoSuchElementException("Treinamento não encontrado.");
+        }
+        String matricula = jdbc.query(
+            "SELECT matricula FROM colaboradores WHERE id = ? AND ativo = 1",
+            (rs, row) -> rs.getString("matricula"), colaboradorId
+        ).stream().findFirst().orElseThrow(() -> new NoSuchElementException("Colaborador ativo não encontrado."));
+        Integer elegivel = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM elegibilidade WHERE treinamento_id=? AND colaborador_id=?",
+            Integer.class, treinamentoId, colaboradorId
+        );
+        if (elegivel != null && elegivel > 0) {
+            throw new IllegalArgumentException("Este colaborador já é elegível para o treinamento. Utilize a lista principal.");
+        }
+        Integer presente = jdbc.query(
+            "SELECT presente FROM presencas WHERE treinamento_id=? AND colaborador_id=?",
+            (rs, row) -> rs.getInt(1), treinamentoId, colaboradorId
+        ).stream().findFirst().orElse(0);
+        if (presente == 1) throw new IllegalStateException("A presença deste colaborador já foi confirmada.");
+        jdbc.update("""
+            INSERT INTO presencas (treinamento_id, colaborador_id, presente, observacao, atualizado_em)
+            VALUES (?, ?, 1, ?, CURRENT_TIMESTAMP::text)
+            ON CONFLICT (treinamento_id, colaborador_id)
+            DO UPDATE SET presente=1, observacao=EXCLUDED.observacao, atualizado_em=CURRENT_TIMESTAMP::text
+            """, treinamentoId, colaboradorId, motivo.trim());
+        jdbc.update("""
+            INSERT INTO presencas_admin_auditoria
+                (treinamento_id, tipo_participante, participante_id, matricula, acao, motivo)
+            VALUES (?, 'COLABORADOR', ?, ?, 'ADICIONOU', ?)
+            """, treinamentoId, colaboradorId, matricula, "[NÃO ELEGÍVEL] " + motivo.trim());
+    }
+
 }
