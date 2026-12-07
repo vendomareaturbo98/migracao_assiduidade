@@ -20,6 +20,11 @@ public class ApiExceptionHandler {
         String msg=e instanceof MethodArgumentNotValidException ? "Dados obrigatórios inválidos." : e.getMessage();
         return ResponseEntity.badRequest().body(Map.of("erro",msg==null?"Requisição inválida.":msg));
     }
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<Map<String,String>> conflictState(IllegalStateException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(Map.of("erro", e.getMessage()));
+    }
     @ExceptionHandler(DuplicateKeyException.class)
     public ResponseEntity<Map<String,String>> conflict(DuplicateKeyException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("erro","Já existe colaborador com esses dados."));
