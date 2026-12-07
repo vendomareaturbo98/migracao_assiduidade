@@ -25,6 +25,7 @@ function formatTime(value) {
 export default function AttendancePage() {
   const [tipo, setTipo] = useState("colaborador");
   const [matricula, setMatricula] = useState("");
+  const [nome, setNome] = useState("");
   const [cargo, setCargo] = useState("");
   const [vinculo, setVinculo] = useState("");
   const [treinamentos, setTreinamentos] = useState([]);
@@ -47,6 +48,10 @@ export default function AttendancePage() {
       setMensagem({ tipo: "erro", texto: "Informe sua matrícula para continuar." });
       return;
     }
+    if (tipo === "externo" && !nome.trim()) {
+      setMensagem({ tipo: "erro", texto: "Informe seu nome completo para continuar." });
+      return;
+    }
     if (tipo === "externo" && (!cargo || !vinculo)) {
       setMensagem({ tipo: "erro", texto: "Selecione seu cargo e seu vínculo para continuar." });
       return;
@@ -59,7 +64,7 @@ export default function AttendancePage() {
 
     try {
       const endpoint = tipo === "externo"
-        ? `${API_URL}/api/presenca/externo/treinamentos?matricula=${encodeURIComponent(valor)}&cargo=${encodeURIComponent(cargo)}&vinculo=${encodeURIComponent(vinculo)}`
+        ? `${API_URL}/api/presenca/externo/treinamentos?nome=${encodeURIComponent(nome.trim())}&matricula=${encodeURIComponent(valor)}&cargo=${encodeURIComponent(cargo)}&vinculo=${encodeURIComponent(vinculo)}`
         : `${API_URL}/api/presenca/treinamentos?matricula=${encodeURIComponent(valor)}`;
       const response = await fetch(endpoint);
       const data = await response.json().catch(() => ({}));
@@ -86,7 +91,7 @@ export default function AttendancePage() {
           body: JSON.stringify({
             matricula: matricula.trim(),
             treinamentoId: treinamento.id,
-            ...(externo ? { cargo, vinculo } : {}),
+            ...(externo ? { nome: nome.trim(), cargo, vinculo } : {}),
           }),
         },
       );
@@ -127,13 +132,27 @@ export default function AttendancePage() {
         </div>
 
         <form className="attendance-form" onSubmit={consultar}>
+          {tipo === "externo" && (
+            <>
+              <label htmlFor="nome-externo">Nome completo</label>
+              <input
+                id="nome-externo"
+                type="text"
+                autoComplete="name"
+                placeholder="Digite seu nome completo"
+                value={nome}
+                onChange={(event) => setNome(event.target.value)}
+                disabled={carregando || confirmandoId !== null}
+              />
+            </>
+          )}
           <label htmlFor="matricula">Matrícula</label>
           <div className="attendance-input-wrap">
             <input
               id="matricula"
-              inputMode="numeric"
+              inputMode={tipo === "colaborador" ? "numeric" : "text"}
               autoComplete="off"
-              placeholder="Digite sua matrícula"
+              placeholder={tipo === "colaborador" ? "Digite sua matrícula" : "Digite sua matrícula ou identificação"}
               value={matricula}
               onChange={(event) => setMatricula(event.target.value)}
               disabled={carregando || confirmandoId !== null}
