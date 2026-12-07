@@ -127,7 +127,8 @@ export default function CollaboratorsPage() {
   const [importando, setImportando] = useState(false);
   const [selecionadosAmbiguos, setSelecionadosAmbiguos] = useState({});
   const [confirmacaoExclusao, setConfirmacaoExclusao] = useState(null);
-  const [excluindo, setExcluindo] = useState(false);\n  const [abaInterna, setAbaInterna] = useState("colaboradores");
+  const [excluindo, setExcluindo] = useState(false);
+  const [abaInterna, setAbaInterna] = useState("colaboradores");
   const fileRef = useRef(null);
 
   async function carregar() {
@@ -232,7 +233,8 @@ export default function CollaboratorsPage() {
     {aviso && <div className="collab-alert success"><Check size={17}/><span>{aviso}</span><button onClick={() => setAviso("")} aria-label="Fechar"><X size={15}/></button></div>}
 
     <div className="collab-subtabs"><button className={abaInterna === "colaboradores" ? "active" : ""} onClick={() => setAbaInterna("colaboradores")}>Colaboradores</button><button className={abaInterna === "afastamentos" ? "active" : ""} onClick={() => setAbaInterna("afastamentos")}>Afastamentos</button></div>
-    {abaInterna === "afastamentos" ? <AfastamentosTab /> : <>\n    <div className="collab-summary">
+    {abaInterna === "afastamentos" ? <AfastamentosTab /> : <>
+    <div className="collab-summary">
       <div className="collab-summary-icon"><Users size={20}/></div>
       <div><strong>{registros.length}</strong><span>{filtro === "ativos" ? "colaboradores ativos" : "colaboradores encontrados"}</span></div>
       <span className="collab-summary-note">Dados carregados da API</span>
