@@ -32,4 +32,6 @@ public final class PresencaAdminDtos {
         Boolean presente,
         String motivo
     ) {}
+
+    public record AdicionarNaoElegivelRequest(Long colaboradorId, String motivo) {}
 }
