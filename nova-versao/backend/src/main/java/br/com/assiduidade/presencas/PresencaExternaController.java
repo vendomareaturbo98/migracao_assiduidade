@@ -17,11 +17,12 @@ public class PresencaExternaController {
 
     @GetMapping("/treinamentos")
     public ConsultaResponse consultar(
+        @RequestParam String nome,
         @RequestParam String matricula,
         @RequestParam String cargo,
         @RequestParam String vinculo
     ) {
-        return service.consultar(matricula, cargo, vinculo);
+        return service.consultar(nome, matricula, cargo, vinculo);
     }
 
     @PostMapping("/confirmar")
