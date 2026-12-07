@@ -21,6 +21,14 @@ public class PresencaAdminController {
         return service.listarParticipantes(treinamentoId);
     }
 
+    @PostMapping("/treinamentos/{treinamentoId}/nao-elegiveis")
+    public void adicionarNaoElegivel(
+        @PathVariable Long treinamentoId,
+        @RequestBody AdicionarNaoElegivelRequest request
+    ) {
+        service.adicionarColaboradorNaoElegivel(treinamentoId, request.colaboradorId(), request.motivo());
+    }
+
     @PutMapping("/treinamentos/{treinamentoId}/presencas")
     public void alterarPresenca(
         @PathVariable Long treinamentoId,
