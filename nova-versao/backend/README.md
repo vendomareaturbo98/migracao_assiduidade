@@ -34,3 +34,16 @@ Verificação: `GET http://localhost:8080/api/health`.
 - `POST /api/colaboradores/importacao/confirmar` — recebe `{"registros":[...]}` com os registros aprovados na análise e grava em transação.
 
 A análise de importação retorna três grupos: `importaveis`, `excluidosRju` e `ambiguos`. Somente a confirmação executa gravações. A importação atualiza colaboradores existentes pela chave normalizada e os reativa.
+
+
+## API de afastamentos
+Antes de iniciar a nova versão, execute manualmente no projeto Supabase **assiduidade-dev** o script `src/main/resources/db/migration/V2__afastamentos_datas_opcionais.sql`. Ele torna a data final opcional e adiciona a data de encerramento, preservando os registros existentes. O script não deve ser executado no banco de produção.
+
+- `GET /api/afastamentos/colaboradores` — lista colaboradores ativos e o regime identificado pelo sufixo RJU no cargo.
+- `GET /api/afastamentos/motivos?colaboradorId={id}` — retorna o catálogo de motivos conforme o regime.
+- `GET /api/afastamentos` — lista afastamentos vigentes hoje. A data final é inclusiva: o colaborador permanece afastado durante o último dia informado e retorna à lista no dia seguinte.
+- `GET /api/afastamentos?historico=true` — lista registros encerrados, períodos já finalizados e afastamentos futuros agendados.
+- `POST /api/afastamentos` — registra afastamento com `colaboradorId`, `tipo`, `dataInicio`, `dataFim` (opcional) e `observacoes`.
+- `PATCH /api/afastamentos/{id}/encerrar` — encerra manualmente um afastamento sem apagar seu histórico.
+
+O catálogo RJU utiliza a Lei nº 8.112/1990 como referência. Para empregados Ebserh, os motivos são referências administrativas e devem ser conferidos com a CLT, ACT vigente e normas internas. O sistema não calcula concessão, duração legal ou elegibilidade; esses dados devem ser validados pela gestão de pessoas.
