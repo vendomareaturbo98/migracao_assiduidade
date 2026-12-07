@@ -1,0 +1,1 @@
+-- Armazena o nome informado pelo membro externo sem misturar registros com colaboradores internos.\nALTER TABLE membros_externos\n    ADD COLUMN IF NOT EXISTS nome TEXT NOT NULL DEFAULT '';\n
