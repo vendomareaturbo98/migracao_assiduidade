@@ -5,6 +5,7 @@ import static br.com.assiduidade.presencas.PresencaAdminDtos.*;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.time.LocalDate;
 import java.util.NoSuchElementException;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -215,6 +216,23 @@ public class PresencaAdminService {
             acao, request.motivo().trim()
         );
     }
+    private boolean estaAfastadoNaData(Long colaboradorId, LocalDate data) {
+        Integer quantidade = jdbc.queryForObject("""
+            SELECT COUNT(*)
+            FROM afastamentos a
+            WHERE a.colaborador_id = ?
+              AND a.data_inicio <= CAST(? AS DATE)
+              AND (a.data_fim IS NULL OR a.data_fim >= CAST(? AS DATE))
+              AND (a.data_encerramento IS NULL
+                   OR a.data_encerramento >= CAST(? AS DATE))
+            """,
+            Integer.class,
+            colaboradorId, data, data, data
+        );
+
+        return quantidade != null && quantidade > 0;
+    }
+
     @Transactional
     public void adicionarColaboradorNaoElegivel(Long treinamentoId, Long colaboradorId, String motivo) {
         if (colaboradorId == null || motivo == null || motivo.isBlank()) {
@@ -222,6 +240,37 @@ public class PresencaAdminService {
         }
         if (jdbc.queryForObject("SELECT COUNT(*) FROM treinamentos WHERE id = ?", Integer.class, treinamentoId) == 0) {
             throw new NoSuchElementException("Treinamento não encontrado.");
+        }
+
+        List<List<LocalDate>> datasEncontradas = jdbc.query("""
+            SELECT CAST(data AS DATE) AS data_dia1,
+                   CAST(NULLIF(data_dia2, '') AS DATE) AS data_dia2
+            FROM treinamentos
+            WHERE id = ?
+            """,
+            (rs, row) -> {
+                List<LocalDate> datas = new ArrayList<>();
+                datas.add(rs.getDate("data_dia1").toLocalDate());
+                java.sql.Date segundoDia = rs.getDate("data_dia2");
+                if (segundoDia != null) {
+                    datas.add(segundoDia.toLocalDate());
+                }
+                return datas;
+            },
+            treinamentoId
+        );
+
+        List<LocalDate> datasTreinamento = datasEncontradas.stream()
+            .findFirst()
+            .orElseThrow(() -> new NoSuchElementException("Treinamento não encontrado."));
+
+        boolean afastadoTodosOsDias = datasTreinamento.stream()
+            .allMatch(data -> estaAfastadoNaData(colaboradorId, data));
+
+        if (afastadoTodosOsDias) {
+            throw new IllegalArgumentException(
+                "Este colaborador está afastado durante todo o período do treinamento."
+            );
         }
         String matricula = jdbc.query(
             "SELECT matricula FROM colaboradores WHERE id = ? AND ativo = 1",
