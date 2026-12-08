@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AfastamentoService {
-    private static final Pattern RJU = Pattern.compile("RJU\\s*$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern RJU = Pattern.compile("\\bRJU\\b", Pattern.CASE_INSENSITIVE);
 
     private static final List<Motivo> MOTIVOS_RJU = List.of(
         new Motivo("SAUDE_PROPRIA", "Licença para tratamento da própria saúde (Lei 8.112/1990, arts. 202 a 206)"),
@@ -82,7 +82,15 @@ public class AfastamentoService {
     private static boolean ehRju(String cargo) {
         return cargo != null && RJU.matcher(cargo.trim()).find();
     }
+private static String descricaoMotivo(String cargo, String codigo) {
+    List<Motivo> motivos = ehRju(cargo) ? MOTIVOS_RJU : MOTIVOS_EBSERH;
 
+    return motivos.stream()
+        .filter(m -> m.codigo().equals(codigo))
+        .map(Motivo::descricao)
+        .findFirst()
+        .orElse(codigo);
+}
     public List<Motivo> listarMotivos(Long colaboradorId) {
         String cargo = jdbc.query("SELECT cargo FROM colaboradores WHERE id=?",
             rs -> rs.next() ? rs.getString(1) : null, colaboradorId);
