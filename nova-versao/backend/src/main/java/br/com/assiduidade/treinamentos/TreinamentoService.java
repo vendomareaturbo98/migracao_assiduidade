@@ -137,21 +137,72 @@ public class TreinamentoService {
 
     private List<Long> validarElegibilidade(TreinamentoRequest req) {
         Set<Long> ids = new LinkedHashSet<>();
+
         if (PUBLICO_TODOS.equals(req.publico())) {
-            ids.addAll(jdbc.query("SELECT id FROM colaboradores WHERE ativo=1 ORDER BY id",
-                (rs, row) -> rs.getLong(1)));
+            List<Long> ativos = jdbc.query(
+                "SELECT id FROM colaboradores WHERE ativo=1 ORDER BY id",
+                (rs, row) -> rs.getLong(1)
+            );
+
+            for (Long id : ativos) {
+                boolean afastadoDia1 = estaAfastadoNaData(id, req.data());
+                boolean afastadoDia2 = req.dataDia2() != null
+                    && estaAfastadoNaData(id, req.dataDia2());
+
+                // Exclui apenas quem está afastado em todos os dias do treinamento.
+                if (!afastadoDia1 || (req.dataDia2() != null && !afastadoDia2)) {
+                    ids.add(id);
+                }
+            }
         } else if (req.colaboradorIds() != null) {
             ids.addAll(req.colaboradorIds());
         }
-        if (ids.isEmpty())
-            throw new IllegalArgumentException("Selecione pelo menos um colaborador elegível.");
+
+        if (ids.isEmpty()) {
+            throw new IllegalArgumentException(
+                "Não há colaboradores disponíveis para este treinamento."
+            );
+        }
+
         for (Long id : ids) {
             if (id == null || jdbc.queryForObject(
                 "SELECT COUNT(*) FROM colaboradores WHERE id=? AND ativo=1",
-                Integer.class, id) == 0)
-                throw new IllegalArgumentException("A seleção contém colaborador inexistente ou inativo.");
+                Integer.class, id) == 0) {
+                throw new IllegalArgumentException(
+                    "A seleção contém colaborador inexistente ou inativo."
+                );
+            }
+
+            boolean afastadoDia1 = estaAfastadoNaData(id, req.data());
+            boolean afastadoDia2 = req.dataDia2() != null
+                && estaAfastadoNaData(id, req.dataDia2());
+
+            if (afastadoDia1 && (req.dataDia2() == null || afastadoDia2)) {
+                throw new IllegalArgumentException(
+                    "O colaborador de ID " + id
+                    + " está afastado durante todo o período do treinamento."
+                );
+            }
         }
+
         return new ArrayList<>(ids);
+    }
+
+    private boolean estaAfastadoNaData(Long colaboradorId, LocalDate data) {
+        Integer quantidade = jdbc.queryForObject("""
+            SELECT COUNT(*)
+            FROM afastamentos a
+            WHERE a.colaborador_id = ?
+              AND a.data_inicio <= CAST(? AS DATE)
+              AND (a.data_fim IS NULL OR a.data_fim >= CAST(? AS DATE))
+              AND (a.data_encerramento IS NULL
+                   OR a.data_encerramento >= CAST(? AS DATE))
+            """,
+            Integer.class,
+            colaboradorId, data, data, data
+        );
+
+        return quantidade != null && quantidade > 0;
     }
 
     private void salvarElegibilidade(Long treinamentoId, List<Long> ids) {
