@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import CollaboratorsPage from "./CollaboratorsPage.jsx";
 import TrainingPage from "./TrainingPage.jsx";
 import PresencesPage from "./PresencesPage.jsx";
+import ReportsPage from "./ReportsPage.jsx";
 import {
   Activity,
   AlertTriangle,
@@ -190,6 +191,8 @@ export default function App() {
           <TrainingPage />
         ) : activePage === "Presenças" ? (
           <PresencesPage />
+        ) : activePage === "Relatórios" ? (
+          <ReportsPage />
         ) : activePage === "Visão geral" ? (
           <div className="dashboard-content">
             <div className="dashboard-heading">
