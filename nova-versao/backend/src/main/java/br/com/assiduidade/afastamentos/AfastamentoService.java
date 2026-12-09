@@ -68,8 +68,10 @@ public class AfastamentoService {
         Date encerramento = rs.getDate("data_encerramento");
         LocalDate hoje = LocalDate.now();
         boolean ativo = rs.getInt("ativo") == 1;
-        boolean vigente = ativo && (inicio == null || !inicio.toLocalDate().isAfter(hoje))
-            && (fim == null || !fim.toLocalDate().isBefore(hoje));
+        boolean vigente = ativo
+            && (inicio == null || !inicio.toLocalDate().isAfter(hoje))
+            && (fim == null || !fim.toLocalDate().isBefore(hoje))
+            && (encerramento == null || !encerramento.toLocalDate().isBefore(hoje));
         return new AfastamentoResponse(rs.getLong("id"), rs.getLong("colaborador_id"),
             rs.getString("colaborador_nome"), cargo, regime, descricaoMotivo(cargo, rs.getString("tipo")),
             inicio == null ? null : inicio.toLocalDate(), fim == null ? null : fim.toLocalDate(),
@@ -114,8 +116,8 @@ private static String descricaoMotivo(String cargo, String codigo) {
             FROM afastamentos a
             JOIN colaboradores c ON c.id=a.colaborador_id
             """ + (historico
-                ? " WHERE a.ativo=0 OR (a.data_fim IS NOT NULL AND a.data_fim < CURRENT_DATE) OR a.data_inicio > CURRENT_DATE "
-                : " WHERE a.ativo=1 AND a.data_inicio <= CURRENT_DATE AND (a.data_fim IS NULL OR a.data_fim >= CURRENT_DATE) ")
+                ? " WHERE a.ativo=0 OR (a.data_fim IS NOT NULL AND a.data_fim < CURRENT_DATE) OR (a.data_encerramento IS NOT NULL AND a.data_encerramento < CURRENT_DATE) OR a.data_inicio > CURRENT_DATE "
+                : " WHERE a.ativo=1 AND a.data_inicio <= CURRENT_DATE AND (a.data_fim IS NULL OR a.data_fim >= CURRENT_DATE) AND (a.data_encerramento IS NULL OR a.data_encerramento >= CURRENT_DATE) ")
                 + " ORDER BY a.data_inicio DESC,a.id DESC";
         return jdbc.query(sql, MAPPER);
     }
