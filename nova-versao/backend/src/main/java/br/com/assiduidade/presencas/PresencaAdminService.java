@@ -76,9 +76,9 @@ public class PresencaAdminService {
             SELECT m.id AS membro_externo_id, m.matricula, m.cargo, m.vinculo,
                    COALESCE(p.presente, 0) = 1 AS presente,
                    p.atualizado_em, COALESCE(p.observacao, '') AS observacao
-            FROM membros_externos m
-            LEFT JOIN presencas_externos p
-                ON p.membro_externo_id = m.id AND p.treinamento_id = ?
+            FROM presencas_externos p
+            INNER JOIN membros_externos m ON m.id = p.membro_externo_id
+            WHERE p.treinamento_id = ?
             ORDER BY m.matricula
             """,
             (rs, row) -> new ParticipanteResponse(
