@@ -43,6 +43,7 @@ export default function TrainingPage() {
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const [aviso, setAviso] = useState("");
+  const [gerandoAnexo, setGerandoAnexo] = useState(null);
 
   async function carregar() {
     setCarregando(true);
@@ -173,6 +174,35 @@ export default function TrainingPage() {
     }
   }
 
+  async function gerarAnexo(item) {
+    setErro("");
+    setAviso("");
+    setGerandoAnexo(item.id);
+    try {
+      const response = await fetch(`${API}/api/treinamentos/${item.id}/anexo-0185`);
+      if (!response.ok) {
+        const texto = await response.text();
+        let mensagem = texto;
+        try { const dados = JSON.parse(texto); mensagem = dados.message || dados.erro || dados.error || texto; } catch {}
+        throw new Error(mensagem || "Não foi possível gerar o ANEXO 0185.");
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `anexo-0185-treinamento-${item.id}.docx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setAviso("ANEXO 0185 gerado e baixado com sucesso.");
+    } catch (e) {
+      setErro(e.message || "Não foi possível gerar o ANEXO 0185.");
+    } finally {
+      setGerandoAnexo(null);
+    }
+  }
+
   const selecionadosVisiveis = filtrados.length > 0 && filtrados.every(c => form.colaboradorIds.includes(c.id));
 
   return (
@@ -295,7 +325,7 @@ export default function TrainingPage() {
                   <td><span className="training-time"><Clock3 size={13}/>{t.horaInicio}–{t.horaFim}</span><small>{t.cargaHoraria} h</small></td>
                   <td>{t.totalElegiveis}</td>
                   <td><select className={`training-status status-${t.situacao.toLowerCase()}`} value={t.situacao} onChange={e => alterarSituacao(t, e.target.value)}>{SITUACOES.map(s => <option key={s}>{s}</option>)}</select></td>
-                  <td><button className="training-icon-button" title="Editar treinamento" onClick={() => iniciarEdicao(t)}><Edit2 size={15}/></button></td>
+                  <td><div className="training-row-actions"><button className="training-button secondary" onClick={() => gerarAnexo(t)} disabled={gerandoAnexo === t.id}>{gerandoAnexo === t.id ? "Gerando..." : "ANEXO 0185"}</button><button className="training-icon-button" title="Editar treinamento" onClick={() => iniciarEdicao(t)}><Edit2 size={15}/></button></div></td>
                 </tr>
                ))}
             </tbody>
