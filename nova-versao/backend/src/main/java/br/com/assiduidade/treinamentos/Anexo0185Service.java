@@ -120,31 +120,25 @@ public class Anexo0185Service {
                 throw new IllegalStateException("Não foi possível localizar a tabela de participantes no modelo ANEXO 0185.");
             }
 
+            // O Word armazena as colunas mescladas como células físicas.
+            // No modelo 0185, cada linha de participantes tem 6 células físicas
+            // que ocupam 10 colunas lógicas (gridSpan): 1, 3, 2, 1, 2 e 1.
             List<XWPFTableRow> linhas = new ArrayList<>();
             for (int i = indiceCabecalho + 1; i < tabelaParticipantes.getRows().size(); i++) {
                 XWPFTableRow linha = tabelaParticipantes.getRow(i);
-                if (linha.getTableCells().size() >= 10) linhas.add(linha);
+                if (linha.getTableCells().size() == 6 && contarColunasLogicas(linha) == 10) {
+                    linhas.add(linha);
+                }
             }
-            // O modelo oficial pode conter somente o cabeçalho, sem linhas
-            // destinadas aos participantes. Nesse caso, usa o próprio cabeçalho
-            // como estrutura-base, preservando quantidade de células, mesclagens,
-            // larguras e bordas; o conteúdo será limpo antes do preenchimento.
-            XWPFTableRow base = linhas.isEmpty()
-                ? tabelaParticipantes.getRow(indiceCabecalho)
-                : linhas.get(linhas.size() - 1);
-
-            if (base.getTableCells().size() < 10) {
+            if (linhas.isEmpty()) {
                 throw new IllegalStateException(
-                    "A estrutura da tabela de participantes no modelo ANEXO 0185 é incompatível: eram esperadas ao menos 10 células."
+                    "O modelo ANEXO 0185 não possui linhas de participantes com a estrutura esperada (6 células físicas e 10 colunas lógicas)."
                 );
             }
 
-            if (linhas.isEmpty() && !participantes.isEmpty()) {
-                CTRow copia = (CTRow) base.getCtRow().copy();
-                tabelaParticipantes.addRow(new XWPFTableRow(copia, tabelaParticipantes));
-                linhas.add(tabelaParticipantes.getRow(tabelaParticipantes.getRows().size() - 1));
-            }
-
+            // Clona uma linha de participante, não o cabeçalho, preservando
+            // mesclagens, larguras, bordas e demais propriedades do modelo.
+            XWPFTableRow base = linhas.get(linhas.size() - 1);
             while (linhas.size() < participantes.size()) {
                 CTRow copia = (CTRow) base.getCtRow().copy();
                 tabelaParticipantes.addRow(new XWPFTableRow(copia, tabelaParticipantes));
@@ -153,15 +147,18 @@ public class Anexo0185Service {
 
             for (int i = 0; i < linhas.size(); i++) {
                 XWPFTableRow linha = linhas.get(i);
-                for (XWPFTableCell celula : linha.getTableCells()) substituirTexto(celula, "");
-                if (i >= participantes.size()) continue;
-                Participante p = participantes.get(i);
                 List<XWPFTableCell> celulas = linha.getTableCells();
+                for (XWPFTableCell celula : celulas) substituirTexto(celula, "");
+                if (i >= participantes.size()) continue;
+
+                Participante p = participantes.get(i);
+                // Índices físicos: número, participante, cargo, setor,
+                // vínculo e assinatura. A assinatura permanece em branco.
                 substituirTexto(celulas.get(0), String.valueOf(i + 1));
                 substituirTexto(celulas.get(1), p.nome());
-                substituirTexto(celulas.get(4), p.cargo());
-                substituirTexto(celulas.get(6), p.instituicao());
-                substituirTexto(celulas.get(7), p.vinculo());
+                substituirTexto(celulas.get(2), p.cargo());
+                substituirTexto(celulas.get(3), p.instituicao());
+                substituirTexto(celulas.get(4), p.vinculo());
             }
 
             documento.write(saida);
@@ -169,6 +166,17 @@ public class Anexo0185Service {
         } catch (java.io.IOException e) {
             throw new IllegalStateException("Não foi possível gerar o documento ANEXO 0185.", e);
         }
+    }
+
+
+    private static int contarColunasLogicas(XWPFTableRow linha) {
+        int total = 0;
+        for (XWPFTableCell celula : linha.getTableCells()) {
+            var propriedades = celula.getCTTc().getTcPr();
+            var mesclagem = propriedades == null ? null : propriedades.getGridSpan();
+            total += mesclagem == null ? 1 : mesclagem.getVal().intValue();
+        }
+        return total;
     }
 
     private static void substituirTexto(XWPFTableCell celula, String texto) {
