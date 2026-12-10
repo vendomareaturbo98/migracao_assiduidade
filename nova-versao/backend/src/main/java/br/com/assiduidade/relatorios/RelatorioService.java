@@ -52,8 +52,8 @@ public class RelatorioService {
                 ON p.treinamento_id = t.id AND p.colaborador_id = c.id
             WHERE t.situacao = 'Realizado'
               AND CAST(COALESCE(NULLIF(t.data_dia2, ''), t.data) AS DATE) <= CURRENT_DATE
-              AND (? IS NULL OR CAST(t.data AS DATE) >= ?)
-              AND (? IS NULL OR CAST(t.data AS DATE) <= ?)
+              AND (CAST(? AS DATE) IS NULL OR CAST(t.data AS DATE) >= CAST(? AS DATE))
+              AND (CAST(? AS DATE) IS NULL OR CAST(t.data AS DATE) <= CAST(? AS DATE))
               AND NOT (
                   EXISTS (
                       SELECT 1 FROM afastamentos a
@@ -83,8 +83,8 @@ public class RelatorioService {
             WHERE p.presente = 1
               AND t.situacao = 'Realizado'
               AND CAST(COALESCE(NULLIF(t.data_dia2, ''), t.data) AS DATE) <= CURRENT_DATE
-              AND (? IS NULL OR CAST(t.data AS DATE) >= ?)
-              AND (? IS NULL OR CAST(t.data AS DATE) <= ?)
+              AND (CAST(? AS DATE) IS NULL OR CAST(t.data AS DATE) >= CAST(? AS DATE))
+              AND (CAST(? AS DATE) IS NULL OR CAST(t.data AS DATE) <= CAST(? AS DATE))
               AND NOT EXISTS (
                   SELECT 1 FROM elegibilidade e
                   WHERE e.treinamento_id = t.id AND e.colaborador_id = c.id
