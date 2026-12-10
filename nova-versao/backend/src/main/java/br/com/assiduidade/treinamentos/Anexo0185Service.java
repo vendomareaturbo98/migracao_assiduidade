@@ -125,11 +125,26 @@ public class Anexo0185Service {
                 XWPFTableRow linha = tabelaParticipantes.getRow(i);
                 if (linha.getTableCells().size() >= 10) linhas.add(linha);
             }
-            if (linhas.isEmpty()) {
-                throw new IllegalStateException("O modelo ANEXO 0185 não possui linhas para participantes.");
+            // O modelo oficial pode conter somente o cabeçalho, sem linhas
+            // destinadas aos participantes. Nesse caso, usa o próprio cabeçalho
+            // como estrutura-base, preservando quantidade de células, mesclagens,
+            // larguras e bordas; o conteúdo será limpo antes do preenchimento.
+            XWPFTableRow base = linhas.isEmpty()
+                ? tabelaParticipantes.getRow(indiceCabecalho)
+                : linhas.get(linhas.size() - 1);
+
+            if (base.getTableCells().size() < 10) {
+                throw new IllegalStateException(
+                    "A estrutura da tabela de participantes no modelo ANEXO 0185 é incompatível: eram esperadas ao menos 10 células."
+                );
             }
 
-            XWPFTableRow base = linhas.get(linhas.size() - 1);
+            if (linhas.isEmpty() && !participantes.isEmpty()) {
+                CTRow copia = (CTRow) base.getCtRow().copy();
+                tabelaParticipantes.addRow(new XWPFTableRow(copia, tabelaParticipantes));
+                linhas.add(tabelaParticipantes.getRow(tabelaParticipantes.getRows().size() - 1));
+            }
+
             while (linhas.size() < participantes.size()) {
                 CTRow copia = (CTRow) base.getCtRow().copy();
                 tabelaParticipantes.addRow(new XWPFTableRow(copia, tabelaParticipantes));
