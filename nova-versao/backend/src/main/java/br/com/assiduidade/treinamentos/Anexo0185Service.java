@@ -2,8 +2,6 @@ package br.com.assiduidade.treinamentos;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
-import java.sql.Date;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -61,8 +59,8 @@ public class Anexo0185Service {
             """
             SELECT pe.nome, '' AS cargo,
                    'UFU' AS instituicao, 'UFU' AS vinculo
-            FROM presencas_externas px
-            JOIN participantes_externos pe
+            FROM public.presencas_externas px
+            JOIN public.participantes_externos pe
                 ON pe.id = px.participante_externo_id
             WHERE px.treinamento_id = ? AND px.presente = 1
             ORDER BY pe.nome
