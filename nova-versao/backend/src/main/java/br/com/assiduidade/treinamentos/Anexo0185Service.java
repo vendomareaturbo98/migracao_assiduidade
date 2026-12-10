@@ -48,7 +48,7 @@ public class Anexo0185Service {
                    END AS vinculo
             FROM presencas p
             JOIN colaboradores c ON c.id = p.colaborador_id
-            WHERE p.treinamento_id = ? AND p.presente = 1 AND c.ativo = TRUE
+            WHERE p.treinamento_id = ? AND p.presente = 1 AND c.ativo = 1
             ORDER BY c.nome
             """,
             (rs, row) -> new Participante(
