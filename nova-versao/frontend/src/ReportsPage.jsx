@@ -7,13 +7,27 @@ import "./ReportsPage.css";
 
 const API = import.meta.env.VITE_API_URL || "";
 
-async function requisicao(path) {
-  const response = await fetch(`${API}/api/relatorios${path}`);
-  const data = await response.json().catch(() => ({}));
+async function lerResposta(response) {
+  const texto = await response.text();
+  let data = {};
+  if (texto) {
+    try {
+      data = JSON.parse(texto);
+    } catch {
+      data = { message: texto.slice(0, 300) };
+    }
+  }
   if (!response.ok) {
-    throw new Error(data?.erro || data?.message || "Não foi possível carregar os relatórios.");
+    const mensagem = data?.erro || data?.message || data?.error
+      || `O servidor respondeu com HTTP ${response.status}.`;
+    throw new Error(mensagem);
   }
   return data;
+}
+
+async function requisicao(path) {
+  const response = await fetch(`${API}/api/relatorios${path}`);
+  return lerResposta(response);
 }
 
 function percentual(valor) {
@@ -78,8 +92,7 @@ export default function ReportsPage() {
     try {
       const response = await fetch(`${API}/api/relatorios/exportar?formato=${formato}${query ? `&${query.slice(1)}` : ""}`);
       if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        throw new Error(body?.erro || body?.message || "Falha ao exportar o relatório.");
+        await lerResposta(response);
       }
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
