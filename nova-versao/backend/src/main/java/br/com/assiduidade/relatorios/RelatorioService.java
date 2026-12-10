@@ -59,8 +59,7 @@ public class RelatorioService {
                       SELECT 1 FROM afastamentos a
                       WHERE a.colaborador_id = c.id
                         AND a.data_inicio <= CAST(t.data AS DATE)
-                        AND (a.data_fim IS NULL OR a.data_fim >= CAST(t.data AS DATE))
-                        AND (a.data_encerramento IS NULL OR a.data_encerramento >= CAST(t.data AS DATE))
+                        AND a.data_fim >= CAST(t.data AS DATE)
                   )
                   AND (
                       NULLIF(t.data_dia2, '') IS NULL
@@ -68,8 +67,7 @@ public class RelatorioService {
                           SELECT 1 FROM afastamentos a
                           WHERE a.colaborador_id = c.id
                             AND a.data_inicio <= CAST(t.data_dia2 AS DATE)
-                            AND (a.data_fim IS NULL OR a.data_fim >= CAST(t.data_dia2 AS DATE))
-                            AND (a.data_encerramento IS NULL OR a.data_encerramento >= CAST(t.data_dia2 AS DATE))
+                            AND a.data_fim >= CAST(t.data_dia2 AS DATE)
                       )
                   )
               )
@@ -96,8 +94,7 @@ public class RelatorioService {
                       SELECT 1 FROM afastamentos a
                       WHERE a.colaborador_id = c.id
                         AND a.data_inicio <= CAST(t.data AS DATE)
-                        AND (a.data_fim IS NULL OR a.data_fim >= CAST(t.data AS DATE))
-                        AND (a.data_encerramento IS NULL OR a.data_encerramento >= CAST(t.data AS DATE))
+                        AND a.data_fim >= CAST(t.data AS DATE)
                   )
                   AND (
                       NULLIF(t.data_dia2, '') IS NULL
@@ -105,8 +102,7 @@ public class RelatorioService {
                           SELECT 1 FROM afastamentos a
                           WHERE a.colaborador_id = c.id
                             AND a.data_inicio <= CAST(t.data_dia2 AS DATE)
-                            AND (a.data_fim IS NULL OR a.data_fim >= CAST(t.data_dia2 AS DATE))
-                            AND (a.data_encerramento IS NULL OR a.data_encerramento >= CAST(t.data_dia2 AS DATE))
+                            AND a.data_fim >= CAST(t.data_dia2 AS DATE)
                       )
                   )
               )
