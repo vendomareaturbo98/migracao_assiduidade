@@ -118,7 +118,9 @@ public class RelatorioService {
     private List<Participacao> consultarParticipacoes(LocalDate inicio, LocalDate fim, boolean apenasAtivos) {
         validarPeriodo(inicio, fim);
         String sql = apenasAtivos
-            ? SQL_PARTICIPACOES.replace("WHERE t.situacao = 'Realizado'", "WHERE c.ativo = 1 AND t.situacao = 'Realizado'")
+            ? SQL_PARTICIPACOES
+                .replace("WHERE t.situacao = 'Realizado'", "WHERE c.ativo = 1 AND t.situacao = 'Realizado'")
+                .replace("WHERE p.presente = 1", "WHERE p.presente = 1 AND c.ativo = 1")
             : SQL_PARTICIPACOES;
         return jdbc.query(sql, (rs, row) -> new Participacao(
             rs.getLong("colaborador_id"),
