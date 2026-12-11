@@ -57,18 +57,14 @@ public class Anexo0185Service {
         ));
         participantes.addAll(jdbc.query(
             """
-            SELECT m.nome, COALESCE(m.cargo, '') AS cargo,
-                   COALESCE(m.vinculo, '') AS instituicao,
-                   COALESCE(m.vinculo, '') AS vinculo
+            SELECT pe.nome, '' AS cargo,
+                   COALESCE(pe.instituicao, '') AS instituicao,
+                   COALESCE(pe.instituicao, '') AS vinculo
             FROM public.presencas_externas px
-            JOIN public.membros_externos m
-                ON m.id = px.membro_externo_id
+            INNER JOIN public.participantes_externos pe
+                ON pe.id = px.participante_externo_id
             WHERE px.treinamento_id = ? AND px.presente = 1
-            ORDER BY m.nome
-            """,
-            (rs, row) -> new Participante(
-                rs.getString("nome"), rs.getString("cargo"),
-                rs.getString("instituicao"), rs.getString("vinculo")
+            ORDER BY pe.nome
             ),
             treinamentoId
         ));
