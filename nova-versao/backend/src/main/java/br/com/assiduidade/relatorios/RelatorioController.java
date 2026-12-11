@@ -25,9 +25,10 @@ public class RelatorioController {
         @RequestParam(required = false)
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
         @RequestParam(required = false)
-        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
+        @RequestParam(defaultValue = "false") boolean apenasAtivos
     ) {
-        return service.resumo(dataInicio, dataFim);
+        return service.resumo(dataInicio, dataFim, apenasAtivos);
     }
 
     @GetMapping("/colaboradores/{id}")
