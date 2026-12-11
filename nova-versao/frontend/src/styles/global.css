@@ -842,3 +842,43 @@ button {
     white-space: normal;
   }
 }
+
+
+/* ESTADOS REAIS DA VISÃO GERAL */
+.dashboard-real-label {
+  border-color: #d5e9df;
+  color: #347b63;
+  background: #edf7f1;
+}
+
+.dashboard-feedback {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 110px;
+  padding: 22px;
+  border: 1px solid var(--gelo-line);
+  border-radius: 13px;
+  color: var(--muted);
+  background: var(--surface);
+  font-size: 12px;
+}
+
+.dashboard-error {
+  border-color: #f0d8d8;
+  color: #9a4f4f;
+  background: #fffafa;
+}
+
+.dashboard-empty {
+  margin: 18px 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.dashboard-empty-cell {
+  padding: 22px !important;
+  color: var(--muted) !important;
+  text-align: center;
+  white-space: normal !important;
+}
