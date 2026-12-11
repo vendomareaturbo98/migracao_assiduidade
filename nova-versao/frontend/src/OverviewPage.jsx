@@ -60,7 +60,7 @@ export default function OverviewPage() {
         const dataFim = isoLocal(hoje);
 
         const [resumo, colaboradores, treinamentos] = await Promise.all([
-          buscarJson(`${API_URL}/api/relatorios/resumo?dataInicio=${dataInicio}&dataFim=${dataFim}`),
+          buscarJson(`${API_URL}/api/relatorios/resumo?apenasAtivos=true&dataInicio=${dataInicio}&dataFim=${dataFim}`),
           buscarJson(`${API_URL}/api/colaboradores?ativos=true`),
           buscarJson(`${API_URL}/api/treinamentos`),
         ]);
