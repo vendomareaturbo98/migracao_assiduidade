@@ -112,8 +112,15 @@ public class RelatorioService {
         """;
 
     private List<Participacao> consultarParticipacoes(LocalDate inicio, LocalDate fim) {
+        return consultarParticipacoes(inicio, fim, false);
+    }
+
+    private List<Participacao> consultarParticipacoes(LocalDate inicio, LocalDate fim, boolean apenasAtivos) {
         validarPeriodo(inicio, fim);
-        return jdbc.query(SQL_PARTICIPACOES, (rs, row) -> new Participacao(
+        String sql = apenasAtivos
+            ? SQL_PARTICIPACOES.replace("WHERE t.situacao = 'Realizado'", "WHERE c.ativo = 1 AND t.situacao = 'Realizado'")
+            : SQL_PARTICIPACOES;
+        return jdbc.query(sql, (rs, row) -> new Participacao(
             rs.getLong("colaborador_id"),
             rs.getString("nome"),
             rs.getString("matricula"),
@@ -127,7 +134,11 @@ public class RelatorioService {
     }
 
     public ResumoResponse resumo(LocalDate inicio, LocalDate fim) {
-        List<Participacao> participacoes = consultarParticipacoes(inicio, fim);
+        return resumo(inicio, fim, false);
+    }
+
+    public ResumoResponse resumo(LocalDate inicio, LocalDate fim, boolean apenasAtivos) {
+        List<Participacao> participacoes = consultarParticipacoes(inicio, fim, apenasAtivos);
         long presencas = participacoes.stream().filter(Participacao::presente).count();
         long faltas = participacoes.size() - presencas;
         double taxa = calcularTaxa(presencas, participacoes.size());
