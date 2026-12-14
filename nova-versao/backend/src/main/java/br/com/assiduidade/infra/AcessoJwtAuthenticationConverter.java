@@ -22,6 +22,10 @@ public class AcessoJwtAuthenticationConverter implements Converter<Jwt, JwtAuthe
 
     @Override
     public JwtAuthenticationToken convert(Jwt jwt) {
+        if (!"authenticated".equals(jwt.getClaimAsString("role"))
+            || !jwt.getAudience().contains("authenticated")) {
+            throw new BadCredentialsException("Token não destinado a uma sessão de usuário autenticada.");
+        }
         if (!"aal2".equals(jwt.getClaimAsString("aal"))) {
             throw new BadCredentialsException("Autenticação multifator obrigatória.");
         }
