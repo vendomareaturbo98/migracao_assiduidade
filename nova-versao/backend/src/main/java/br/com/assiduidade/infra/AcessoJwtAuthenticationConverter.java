@@ -25,10 +25,6 @@ public class AcessoJwtAuthenticationConverter implements Converter<Jwt, JwtAuthe
         if (!"aal2".equals(jwt.getClaimAsString("aal"))) {
             throw new BadCredentialsException("Autenticação multifator obrigatória.");
         }
-        if (!Boolean.TRUE.equals(jwt.getClaim("email_verified"))) {
-            throw new BadCredentialsException("O e-mail da conta ainda não foi confirmado.");
-        }
-
         String email = jwt.getClaimAsString("email");
         String subject = jwt.getSubject();
         if (email == null || subject == null) {
