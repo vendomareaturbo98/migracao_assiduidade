@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Check, ChevronDown, Edit2, FileSpreadsheet, Plus, RefreshCw, Search, ToggleLeft, ToggleRight, Trash2, Upload, UserRound, Users, X } from "lucide-react";
 import "./CollaboratorsPage.css";
+import { apiFetch } from "./lib/api.js";
 
 const API = import.meta.env.VITE_API_URL || "";
 const vazio = { nome: "", matricula: "", cargo: "" };
 
 async function requisicaoAfastamentos(path, options = {}) {
-  const response = await fetch(`${API}/api/afastamentos${path}`, options);
+  const response = await apiFetch(`${API}/api/afastamentos${path}`, options);
   if (response.status === 204) return null;
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.erro || data.message || "Não foi possível concluir a operação.");
@@ -93,7 +94,7 @@ function AfastamentosTab() {
 }
 
 async function requisicao(path, options = {}) {
-  const response = await fetch(`${API}/api/colaboradores${path}`, options);
+  const response = await apiFetch(`${API}/api/colaboradores${path}`, options);
   if (response.status === 204) return null;
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.erro || data.message || "Não foi possível concluir a operação.");
