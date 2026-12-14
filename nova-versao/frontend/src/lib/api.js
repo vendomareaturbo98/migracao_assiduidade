@@ -3,7 +3,7 @@ import { supabase } from "./supabase.js";
 const API_URL = import.meta.env.VITE_API_URL || "";
 
 export async function apiFetch(path, options = {}) {
-  const url = typeof path === "string" && /^https?:\\/\\//i.test(path) ? path : (typeof path === "string" ? `${API_URL}${path}` : path);
+  const url = typeof path === "string" && (path.startsWith("http://") || path.startsWith("https://")) ? path : (typeof path === "string" ? `${API_URL}${path}` : path);
   const parsed = new URL(typeof url === "string" ? url : url.url, window.location.origin);
   const publico =
     parsed.pathname === "/api/health" ||
