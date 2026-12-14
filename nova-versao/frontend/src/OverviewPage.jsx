@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { apiFetch } from "./lib/api.js";
 import {
   AlertTriangle,
   CalendarDays,
@@ -34,7 +35,7 @@ function formatarHora(hora) {
 }
 
 async function buscarJson(url) {
-  const response = await fetch(url);
+  const response = await apiFetch(url);
   if (!response.ok) {
     const detalhe = await response.text();
     throw new Error(detalhe || `Falha ao consultar ${url}`);
