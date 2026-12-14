@@ -44,22 +44,34 @@ export default function AuthGate({ render }) {
       setErro("As variáveis VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY não estão configuradas neste ambiente.");
       return;
     }
+
     let ativo = true;
+
+    // Registra o listener antes de consultar a sessão para não perder PASSWORD_RECOVERY.
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!ativo) return;
+
+      if (event === "PASSWORD_RECOVERY") {
+        setRecuperacao(true);
+        setEtapa("login");
+      }
+
+      setSession(nextSession);
+
+      if (!nextSession) {
+        setPerfil(null);
+        setEtapa("login");
+      }
+    });
+
+    // Consulta a sessão somente depois que o listener está ativo.
     supabase.auth.getSession().then(({ data, error: sessionError }) => {
       if (!ativo) return;
       if (sessionError) setErro(sessionError.message);
       setSession(data.session);
       setCarregando(false);
     });
-    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
-      if (!ativo) return;
-      if (event === "PASSWORD_RECOVERY") setRecuperacao(true);
-      setSession(nextSession);
-      if (!nextSession) {
-        setPerfil(null);
-        setEtapa("login");
-      }
-    });
+
     return () => {
       ativo = false;
       listener.subscription.unsubscribe();
