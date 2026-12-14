@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Clock3, RefreshCw, Search, Users, UserPlus, UserMinus } from "lucide-react";
 import "./PresencesPage.css";
+import { apiFetch } from "./lib/api.js";
 
 const API = import.meta.env.VITE_API_URL || "";
 
 async function api(path, options = {}) {
-  const response = await fetch(`${API}/api${path}`, options);
+  const response = await apiFetch(`${API}/api${path}`, options);
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     throw new Error(data?.erro || data?.message || "Não foi possível carregar os dados.");
