@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, CalendarDays, Check, Clock3, Edit2, Plus, RefreshCw, Save, X } from "lucide-react";
 import "./TrainingPage.css";
+import { apiFetch } from "./lib/api.js";
 
 const API = import.meta.env.VITE_API_URL || "";
 const TODOS = "Todos os colaboradores ativos";
@@ -22,7 +23,7 @@ const vazio = () => ({
 });
 
 async function api(path, options = {}) {
-  const response = await fetch(`${API}/api${path}`, options);
+  const response = await apiFetch(`${API}/api${path}`, options);
   const data = response.status === 204 ? null : await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data?.erro || data?.message || "Não foi possível concluir a operação.");
   return data;
@@ -179,7 +180,7 @@ export default function TrainingPage() {
     setAviso("");
     setGerandoAnexo(item.id);
     try {
-      const response = await fetch(`${API}/api/treinamentos/${item.id}/anexo-0185`);
+      const response = await apiFetch(`${API}/api/treinamentos/${item.id}/anexo-0185`);
       if (!response.ok) {
         const texto = await response.text();
         let mensagem = texto;
