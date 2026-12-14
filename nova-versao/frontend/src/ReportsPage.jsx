@@ -3,6 +3,7 @@ import {
   AlertCircle, CalendarDays, Download, FileSpreadsheet, RefreshCw,
   Search, TrendingUp, Users, UserCheck, UserX, X, ChevronRight
 } from "lucide-react";
+import { apiFetch } from "./lib/api.js";
 import "./ReportsPage.css";
 
 const API = import.meta.env.VITE_API_URL || "";
@@ -26,7 +27,7 @@ async function lerResposta(response) {
 }
 
 async function requisicao(path) {
-  const response = await fetch(`${API}/api/relatorios${path}`);
+  const response = await apiFetch(`${API}/api/relatorios${path}`);
   return lerResposta(response);
 }
 
@@ -90,7 +91,7 @@ export default function ReportsPage() {
     setExportando(formato);
     setErro("");
     try {
-      const response = await fetch(`${API}/api/relatorios/exportar?formato=${formato}${query ? `&${query.slice(1)}` : ""}`);
+      const response = await apiFetch(`${API}/api/relatorios/exportar?formato=${formato}${query ? `&${query.slice(1)}` : ""}`);
       if (!response.ok) {
         await lerResposta(response);
       }
