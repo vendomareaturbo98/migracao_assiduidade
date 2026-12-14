@@ -23,7 +23,7 @@ const navigation = [
   { label: "Relatórios", icon: BookOpenCheck },
 ];
 
-export default function App() {
+export default function App({ perfil, onSignOut }) {
   const [activePage, setActivePage] = useState("Visão geral");
   const [apiStatus, setApiStatus] = useState("verificando");
 
@@ -82,11 +82,17 @@ export default function App() {
             <h1>{activePage}</h1>
             <p className="topbar-subtitle">Educação Continuada · Acompanhamento de treinamentos</p>
           </div>
-          <div className="topbar-tag">
-            <span className="status-dot conectada" />
-            Ambiente de desenvolvimento
+          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", justifyContent: "flex-end" }}>
+            <div className="topbar-tag">
+              <span className="status-dot conectada" />
+              Ambiente de desenvolvimento · {perfil?.perfil === "ADMIN" ? "Administrador" : "Consulta"}
+            </div>
+            <span style={{ color: "#657187", fontSize: 12 }}>{perfil?.email}</span>
+            <button type="button" onClick={onSignOut} style={{ border: "1px solid #dce2eb", borderRadius: 8, padding: "8px 11px", color: "#40516a", background: "#fff", cursor: "pointer", fontSize: 12 }}>Sair</button>
           </div>
         </header>
+
+        {perfil?.perfil === "CONSULTA" && <div style={{ marginBottom: 16, padding: "10px 14px", border: "1px solid #dce5ef", borderRadius: 9, color: "#53647a", background: "#f7f9fc", fontSize: 12 }}>Perfil de consulta: as operações de alteração são bloqueadas pela API.</div>}
 
         {activePage === "Visão geral" ? (
           <OverviewPage />
