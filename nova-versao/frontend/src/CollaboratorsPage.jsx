@@ -106,7 +106,7 @@ async function requisicao(path, options = {}) {
 
 function baixarCsv(registros) {
   const celula = (v) => `"${String(v ?? "").replaceAll('"', '""')}"`;
-  const linhas = [["Nome", "Matrícula", "Cargo", "Ativo"], ...registros.map(c => [c.nome, c.matricula, c.cargo, c.ativo ? "Sim" : "Não"])];
+  const linhas = [["Nome", "Matrícula", "Cargo efetivo", "Especialização/Unidade", "Ativo"], ...registros.map(c => [c.nome, c.matricula, c.cargo, c.especialidade || c.unidade || "", c.ativo ? "Sim" : "Não"])];
   const csv = "\uFEFF" + linhas.map(l => l.map(celula).join(";")).join("\r\n");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   const a = document.createElement("a");
@@ -198,7 +198,7 @@ export default function CollaboratorsPage() {
   }
 
   async function selecionarArquivo(file) {
-    setArquivo(file || null); setAnalise(null); setSelecionadosAmbiguos({}); setAbas([]); setAbaSelecionada("0");
+    setArquivo(file || null); setAnalise(null); setSelecionadosAmbiguos({}); setCorrecoesPendentes({}); setAbas([]); setAbaSelecionada("0");
     if (!file) return;
     const nome = file.name.toLocaleLowerCase("pt-BR");
     if (nome.endsWith(".xls") || nome.endsWith(".xlsx")) {
@@ -337,7 +337,7 @@ export default function CollaboratorsPage() {
           </div>)}
         </div>}
         {analise.excluidosRju?.length > 0 && <details className="review-details"><summary>Ver {analise.excluidosRju.length} registros excluídos por RJU</summary><ul className="review-list">{analise.excluidosRju.map((l, i) => <li key={i}><strong>{l.nome}</strong><span>{l.matricula || "Sem matrícula"} · {l.cargo}</span></li>)}</ul></details>}
-        <div className="review-actions"><button className="collab-button secondary" onClick={() => {setAnalise(null); setSelecionadosAmbiguos({});}}>Cancelar análise</button><button className="collab-button primary" onClick={confirmarImportacao} disabled={(!(analise.importaveis?.length) && !Object.values(selecionadosAmbiguos).some(Boolean)) || importando}>{importando ? "Importando..." : `Confirmar ${(analise.importaveis?.length || 0) + Object.values(selecionadosAmbiguos).filter(Boolean).length} registros`}</button></div>
+        <div className="review-actions"><button className="collab-button secondary" onClick={() => {setAnalise(null); setSelecionadosAmbiguos({});}}>Cancelar análise</button><button className="collab-button primary" onClick={confirmarImportacao} disabled={(!(analise.importaveis?.length) && !Object.values(selecionadosAmbiguos).some(Boolean) && !Object.values(correcoesPendentes).some(v => v && v !== "DESCARTAR")) || importando}>{importando ? "Importando..." : `Confirmar ${(analise.importaveis?.length || 0) + Object.values(selecionadosAmbiguos).filter(Boolean).length + Object.values(correcoesPendentes).filter(v => v && v !== "DESCARTAR").length} registros`}</button></div>
       </div>}
     </div>
 
