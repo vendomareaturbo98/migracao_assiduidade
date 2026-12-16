@@ -26,3 +26,57 @@
 .leave-end-button{min-height:29px;padding:0 9px;font-size:10px}
 .leave-legal-note{margin:0;color:var(--muted);font-size:10px;line-height:1.5}
 @media(max-width:650px){.leave-dates{grid-template-columns:1fr}.leave-heading,.leave-list-heading{align-items:flex-start;flex-direction:column}.leave-list-heading .collab-filter{width:100%}.leave-list-heading .collab-filter select{width:100%}}
+
+
+/* Navegação por unidade e especialidade */
+.collab-area-tabs,
+.collab-specialty-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 12px;
+}
+.collab-area-tabs button,
+.collab-specialty-tabs button {
+  border: 1px solid #dce3ec;
+  border-radius: 8px;
+  padding: 9px 13px;
+  background: #fff;
+  color: #526176;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+.collab-area-tabs button.active,
+.collab-specialty-tabs button.active {
+  border-color: #315f9b;
+  background: #edf4fc;
+  color: #244e83;
+  font-weight: 650;
+}
+.collab-specialty-tabs {
+  margin-top: 0;
+}
+.pending-classification {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  max-width: 360px;
+  color: #526176;
+  font-size: 12px;
+  font-weight: 600;
+}
+.pending-classification select {
+  min-height: 38px;
+  border: 1px solid #d7dfeb;
+  border-radius: 7px;
+  padding: 7px 10px;
+  background: #fff;
+  color: #29384d;
+  font: inherit;
+}
+.duplicate-group small {
+  display: block;
+  margin-top: 4px;
+  color: #9a5a1a;
+}
