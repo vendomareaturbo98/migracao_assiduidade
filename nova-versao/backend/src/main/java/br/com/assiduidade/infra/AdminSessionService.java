@@ -27,7 +27,7 @@ public class AdminSessionService {
     }
 
     public boolean credentialsConfigured() {
-        return !configuredUsername.isBlank() && configuredPassword.length() >= 14;
+        return !configuredUsername.isBlank() && configuredPassword.length() >= 6;
     }
 
     public boolean authenticate(String username, String password) {
