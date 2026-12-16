@@ -23,7 +23,7 @@ public class ColaboradorService {
     private static final Pattern RJU = Pattern.compile("RJU\\s*$", Pattern.CASE_INSENSITIVE);
     private static final RowMapper<ColaboradorResponse> MAPPER = (rs, n) ->
         new ColaboradorResponse(rs.getLong("id"), rs.getString("nome"), rs.getString("matricula"),
-            rs.getString("cargo"), rs.getInt("ativo") == 1);
+            rs.getString("cargo"), rs.getInt("ativo") == 1, rs.getString("unidade"), rs.getString("especialidade"));
 
     public ColaboradorService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
@@ -35,22 +35,23 @@ public class ColaboradorService {
     }
 
     public List<ColaboradorResponse> listar(boolean ativos) {
-        return jdbc.query("SELECT id,nome,matricula,cargo,ativo FROM colaboradores " +
+        return jdbc.query("SELECT id,nome,matricula,cargo,unidade,especialidade,ativo FROM colaboradores " +
             (ativos ? "WHERE ativo=1 " : "") + "ORDER BY nome", MAPPER);
     }
 
     public ColaboradorResponse buscar(Long id) {
-        return jdbc.query("SELECT id,nome,matricula,cargo,ativo FROM colaboradores WHERE id=?", MAPPER, id)
+        return jdbc.query("SELECT id,nome,matricula,cargo,unidade,especialidade,ativo FROM colaboradores WHERE id=?", MAPPER, id)
             .stream().findFirst().orElseThrow(() -> new NoSuchElementException("Colaborador não encontrado."));
     }
 
     @Transactional
     public ColaboradorResponse criar(ColaboradorRequest req) {
         String nome=req.nome().trim(), cargo=req.cargo().trim(), chave=normalizar(nome);
+        Classificacao cls=validarClassificacao(cargo,req.unidade(),req.especialidade());
         validarNomeCargo(nome,cargo);
         if (existe(chave, null)) throw new IllegalArgumentException("Já existe colaborador com esse nome normalizado.");
-        jdbc.update("INSERT INTO colaboradores(nome,nome_chave,matricula,cargo,ativo) VALUES (?,?,?,?,1)",
-            nome,chave,vazio(req.matricula()),cargo);
+        jdbc.update("INSERT INTO colaboradores(nome,nome_chave,matricula,cargo,unidade,especialidade,ativo) VALUES (?,?,?,?,?,?,1)",
+            nome,chave,vazio(req.matricula()),cargo,cls.unidade(),cls.especialidade());
         return porChave(chave);
     }
 
@@ -58,10 +59,11 @@ public class ColaboradorService {
     public ColaboradorResponse atualizar(Long id, ColaboradorRequest req) {
         buscar(id);
         String nome=req.nome().trim(), cargo=req.cargo().trim(), chave=normalizar(nome);
+        Classificacao cls=validarClassificacao(cargo,req.unidade(),req.especialidade());
         validarNomeCargo(nome,cargo);
         if (existe(chave,id)) throw new IllegalArgumentException("Já existe outro colaborador com esse nome.");
-        jdbc.update("UPDATE colaboradores SET nome=?,nome_chave=?,matricula=?,cargo=? WHERE id=?",
-            nome,chave,vazio(req.matricula()),cargo,id);
+        jdbc.update("UPDATE colaboradores SET nome=?,nome_chave=?,matricula=?,cargo=?,unidade=?,especialidade=? WHERE id=?",
+            nome,chave,vazio(req.matricula()),cargo,cls.unidade(),cls.especialidade(),id);
         return buscar(id);
     }
 
@@ -139,7 +141,9 @@ public class ColaboradorService {
         candidatas.forEach(l->qtd.merge(l.chave(),1L,Long::sum));
         List<LinhaImportacao> importaveis=new ArrayList<>();
         for (LinhaImportacao l:candidatas) if(qtd.get(l.chave())>1) ambiguos.add(l); else importaveis.add(l);
-        return new ResultadoImportacao(importaveis,excluidos,ambiguos);
+        List<LinhaImportacao> pendentes=new ArrayList<>();
+        importaveis.removeIf(l -> { if(l.problema()!=null && !l.problema().isBlank()){pendentes.add(l);return true;} return false; });
+        return new ResultadoImportacao(importaveis,excluidos,ambiguos,pendentes);
     }
 
     @Transactional
@@ -149,16 +153,17 @@ public class ColaboradorService {
         for(LinhaImportacao l:registros) {
             if (l == null) throw new IllegalArgumentException("Registro de importação inválido.");
             String nome=Objects.toString(l.nome(), "").trim(), cargo=Objects.toString(l.cargo(), "").trim();
+            Classificacao cls=validarClassificacao(cargo,l.unidade(),l.especialidade());
             String chave=normalizar(nome);
             validarNomeCargo(nome,cargo);
             if(!chave.equals(l.chave()) || !chaves.add(chave))
                 throw new IllegalArgumentException("Registro inválido ou duplicado na confirmação.");
             if(existe(chave,null)) {
-                jdbc.update("UPDATE colaboradores SET nome=?,matricula=?,cargo=?,ativo=1 WHERE nome_chave=?",
-                    nome,vazio(l.matricula()),cargo,chave); atualizados++;
+                jdbc.update("UPDATE colaboradores SET nome=?,matricula=?,cargo=?,unidade=?,especialidade=?,ativo=1 WHERE nome_chave=?",
+                    nome,vazio(l.matricula()),cargo,cls.unidade(),cls.especialidade(),chave); atualizados++;
             } else {
-                jdbc.update("INSERT INTO colaboradores(nome,nome_chave,matricula,cargo,ativo) VALUES (?,?,?,?,1)",
-                    nome,chave,vazio(l.matricula()),cargo); novos++;
+                jdbc.update("INSERT INTO colaboradores(nome,nome_chave,matricula,cargo,unidade,especialidade,ativo) VALUES (?,?,?,?,?,?,1)",
+                    nome,chave,vazio(l.matricula()),cargo,cls.unidade(),cls.especialidade()); novos++;
             }
         }
         return new ResumoImportacao(novos,atualizados);
@@ -182,12 +187,12 @@ public class ColaboradorService {
             if(sh.getPhysicalNumberOfRows()==0) throw new IllegalArgumentException("A planilha está vazia.");
             DataFormatter fmt=new DataFormatter(Locale.forLanguageTag("pt-BR"));
             Row h=sh.getRow(sh.getFirstRowNum());
-            int cn=coluna(h,fmt,"nome","nome completo"), cm=coluna(h,fmt,"matricula"), cc=coluna(h,fmt,"cargo efetivo","cargo");
-            validarCabecalhos(cn,cm,cc);
+            int cn=coluna(h,fmt,"nome","nome completo"), cm=coluna(h,fmt,"matricula"), cc=coluna(h,fmt,"cargo efetivo","cargo"), cu=coluna(h,fmt,"especializacao/unidade","especializacao unidade","especialidade/unidade","especialidade");
+            validarCabecalhos(cn,cm,cc,cu);
             List<LinhaImportacao> out=new ArrayList<>();
             for(int i=h.getRowNum()+1;i<=sh.getLastRowNum();i++) {
                 Row r=sh.getRow(i); if(r==null) continue;
-                adicionarSeValida(out,fmt.formatCellValue(r.getCell(cn)),fmt.formatCellValue(r.getCell(cm)),fmt.formatCellValue(r.getCell(cc)));
+                adicionarSeValida(out,fmt.formatCellValue(r.getCell(cn)),fmt.formatCellValue(r.getCell(cm)),fmt.formatCellValue(r.getCell(cc)),fmt.formatCellValue(r.getCell(cu)));
             }
             return out;
         }
@@ -207,10 +212,10 @@ public class ColaboradorService {
         try(CSVParser parser=CSVParser.parse(conteudo,formato)) {
             Map<String,String> headers=new HashMap<>();
             for(String h:parser.getHeaderNames()) headers.put(cabecalho(h),h);
-            String nome=resolver(headers,"nome","nomecompleto"), matricula=resolver(headers,"matricula"), cargo=resolver(headers,"cargoefetivo","cargo");
-            if(nome==null || matricula==null || cargo==null) throw new IllegalArgumentException("O CSV precisa conter Nome, Matrícula e Cargo Efetivo.");
+            String nome=resolver(headers,"nome","nomecompleto"), matricula=resolver(headers,"matricula"), cargo=resolver(headers,"cargoefetivo","cargo"), classificacao=resolver(headers,"especializacao/unidade","especializacao unidade","especialidade/unidade","especialidade");
+            if(nome==null || matricula==null || cargo==null || classificacao==null) throw new IllegalArgumentException("O CSV precisa conter Nome, Matrícula, Cargo Efetivo e Especialização/Unidade.");
             List<LinhaImportacao> out=new ArrayList<>();
-            for(CSVRecord r:parser) adicionarSeValida(out,r.get(nome),r.get(matricula),r.get(cargo));
+            for(CSVRecord r:parser) adicionarSeValida(out,r.get(nome),r.get(matricula),r.get(cargo),r.get(classificacao));
             return out;
         }
     }
@@ -221,12 +226,13 @@ public class ColaboradorService {
         for(char c:candidatos){int qtd=0;for(int i=0;i<linha.length();i++)if(linha.charAt(i)==c)qtd++;if(qtd>maior){maior=qtd;melhor=c;}}
         return melhor;
     }
-    private void adicionarSeValida(List<LinhaImportacao> out,String n,String m,String c) {
-        String nome=Objects.toString(n,"").trim();
-        if(!nome.isBlank()) out.add(new LinhaImportacao(nome,Objects.toString(m,"").trim(),Objects.toString(c,"").trim(),normalizar(nome)));
+    private void adicionarSeValida(List<LinhaImportacao> out,String n,String m,String c,String classificacao) {
+        String nome=Objects.toString(n,"").trim(), cargo=Objects.toString(c,"").trim();
+        if(!nome.isBlank()) { Classificacao cls=classificar(cargo,classificacao);
+            out.add(new LinhaImportacao(nome,Objects.toString(m,"").trim(),cargo,normalizar(nome),cls.unidade(),cls.especialidade(),cls.problema())); }
     }
-    private void validarCabecalhos(int n,int m,int c) {
-        if(n<0 || m<0 || c<0) throw new IllegalArgumentException("O arquivo precisa conter Nome, Matrícula e Cargo Efetivo.");
+    private void validarCabecalhos(int n,int m,int c,int u) {
+        if(n<0 || m<0 || c<0 || u<0) throw new IllegalArgumentException("O arquivo precisa conter Nome, Matrícula, Cargo Efetivo e Especialização/Unidade.");
     }
     private int coluna(Row h,DataFormatter f,String... nomes) {
         if(h==null) return -1;
@@ -246,7 +252,38 @@ public class ColaboradorService {
         return n!=null && n>0;
     }
     private ColaboradorResponse porChave(String chave) {
-        return jdbc.query("SELECT id,nome,matricula,cargo,ativo FROM colaboradores WHERE nome_chave=?",MAPPER,chave).get(0);
+        return jdbc.query("SELECT id,nome,matricula,cargo,unidade,especialidade,ativo FROM colaboradores WHERE nome_chave=?",MAPPER,chave).get(0);
+    }
+    private record Classificacao(String unidade,String especialidade,String problema) {}
+    private Classificacao classificar(String cargo,String valor) {
+        String v=normalizar(valor).toUpperCase(Locale.ROOT);
+        boolean medico=normalizar(cargo).contains("medic");
+        if(medico) {
+            String esp=switch(v) {
+                case "CLINICA MEDICA" -> "Clínica Médica";
+                case "INFECTOLOGIA","INFECTO" -> "Infectologia";
+                case "GERIATRIA","GERI" -> "Geriatria";
+                case "ENDOCRINOLOGIA","ENDOCRINO" -> "Endocrinologia";
+                case "DERMATOLOGIA","DERMATO" -> "Dermatologia";
+                case "REUMATOLOGIA","REUMATO" -> "Reumatologia";
+                case "TRR" -> "TRR";
+                case "CREDESH" -> "CREDESH";
+                default -> null;
+            };
+            return esp==null ? new Classificacao(null,null,"Especialidade médica ausente ou não reconhecida.") : new Classificacao(null,esp,null);
+        }
+        String un=switch(v) {
+            case "UCM" -> "UCM";
+            case "INFECTOLOGIA","INFECTO" -> "Infectologia";
+            case "CREDESH" -> "CREDESH";
+            default -> null;
+        };
+        return un==null ? new Classificacao(null,null,"Unidade ausente ou não reconhecida.") : new Classificacao(un,null,null);
+    }
+    private Classificacao validarClassificacao(String cargo,String unidade,String especialidade) {
+        Classificacao cls=classificar(cargo,normalizar(cargo).contains("medic")?especialidade:unidade);
+        if(cls.problema()!=null) throw new IllegalArgumentException(cls.problema()+" Corrija a classificação antes de salvar.");
+        return cls;
     }
     private String vazio(String s) { return s==null?"":s.trim(); }
     private void validarNomeCargo(String nome,String cargo) {
