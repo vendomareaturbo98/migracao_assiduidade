@@ -333,11 +333,11 @@ export default function CollaboratorsPage() {
                 {(ehMedico(l.cargo) ? ESPECIALIDADES : UNIDADES).map(op => <option key={op} value={op}>{op}</option>)}
               </select>
             </label>
-            <button type="button" className="remove-import-item" onClick={() => setCorrecoesPendentes(prev => ({...prev,[i]:"DESCARTAR"}))}>{correcoesPendentes[i] === "DESCARTAR" ? "Registro descartado" : "Descartar registro"}</button>
+            <button type="button" className="remove-import-item" onClick={() => setCorrecoesPendentes(prev => ({...prev,[i]:prev[i] === "DESCARTAR" ? "" : "DESCARTAR"}))}>{correcoesPendentes[i] === "DESCARTAR" ? "Restaurar registro" : "Descartar registro"}</button>
           </div>)}
         </div>}
         {analise.excluidosRju?.length > 0 && <details className="review-details"><summary>Ver {analise.excluidosRju.length} registros excluídos por RJU</summary><ul className="review-list">{analise.excluidosRju.map((l, i) => <li key={i}><strong>{l.nome}</strong><span>{l.matricula || "Sem matrícula"} · {l.cargo}</span></li>)}</ul></details>}
-        <div className="review-actions"><button className="collab-button secondary" onClick={() => {setAnalise(null); setSelecionadosAmbiguos({});}}>Cancelar análise</button><button className="collab-button primary" onClick={confirmarImportacao} disabled={(!(analise.importaveis?.length) && !Object.values(selecionadosAmbiguos).some(Boolean) && !Object.values(correcoesPendentes).some(v => v && v !== "DESCARTAR")) || importando}>{importando ? "Importando..." : `Confirmar ${(analise.importaveis?.length || 0) + Object.values(selecionadosAmbiguos).filter(Boolean).length + Object.values(correcoesPendentes).filter(v => v && v !== "DESCARTAR").length} registros`}</button></div>
+        <div className="review-actions"><button className="collab-button secondary" onClick={() => {setAnalise(null); setSelecionadosAmbiguos({}); setCorrecoesPendentes({});}}>Cancelar análise</button><button className="collab-button primary" onClick={confirmarImportacao} disabled={(!(analise.importaveis?.length) && !Object.values(selecionadosAmbiguos).some(Boolean) && !Object.values(correcoesPendentes).some(v => v && v !== "DESCARTAR")) || importando}>{importando ? "Importando..." : `Confirmar ${(analise.importaveis?.length || 0) + Object.values(selecionadosAmbiguos).filter(Boolean).length + Object.values(correcoesPendentes).filter(v => v && v !== "DESCARTAR").length} registros`}</button></div>
       </div>}
     </div>
 
