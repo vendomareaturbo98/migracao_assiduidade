@@ -128,7 +128,8 @@ public class ColaboradorService {
     public ResultadoImportacao analisar(MultipartFile arquivo, int aba) {
         List<LinhaImportacao> linhas = ler(arquivo, aba);
         Map<String,List<LinhaImportacao>> grupos=new LinkedHashMap<>();
-        linhas.forEach(l -> grupos.computeIfAbsent(l.chave(),k->new ArrayList<>()).add(l));
+        List<LinhaImportacao> pendentes=linhas.stream().filter(l -> l.problema()!=null && !l.problema().isBlank()).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+        linhas.stream().filter(l -> l.problema()==null || l.problema().isBlank()).forEach(l -> grupos.computeIfAbsent(l.chave(),k->new ArrayList<>()).add(l));
         List<LinhaImportacao> excluidos=new ArrayList<>(), ambiguos=new ArrayList<>(), candidatas=new ArrayList<>();
         for (List<LinhaImportacao> grupo:grupos.values()) {
             if (grupo.size()==1) { candidatas.addAll(grupo); continue; }
@@ -141,8 +142,6 @@ public class ColaboradorService {
         candidatas.forEach(l->qtd.merge(l.chave(),1L,Long::sum));
         List<LinhaImportacao> importaveis=new ArrayList<>();
         for (LinhaImportacao l:candidatas) if(qtd.get(l.chave())>1) ambiguos.add(l); else importaveis.add(l);
-        List<LinhaImportacao> pendentes=new ArrayList<>();
-        importaveis.removeIf(l -> { if(l.problema()!=null && !l.problema().isBlank()){pendentes.add(l);return true;} return false; });
         return new ResultadoImportacao(importaveis,excluidos,ambiguos,pendentes);
     }
 
