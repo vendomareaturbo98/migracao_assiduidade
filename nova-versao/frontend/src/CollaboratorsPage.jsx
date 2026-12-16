@@ -322,16 +322,18 @@ export default function CollaboratorsPage() {
           <p className="review-help">Selecione qual versão deverá entrar na lista de importação. Se não selecionar, nenhuma versão desse nome será importada.</p>
           {[...new Map(analise.ambiguos.map(l => [l.chave, analise.ambiguos.filter(x => x.chave === l.chave)])).values()].map((grupo, i) => <div className="duplicate-group" key={grupo[0].chave || i}>
             <strong>{grupo[0].nome}</strong>
-            {grupo.map((l, j) => <label className="duplicate-option" key={j}>
-              <input type="radio" name={`duplicado-${i}`} checked={selecionadosAmbiguos[grupo[0].chave] === l}
-                onChange={() => setSelecionadosAmbiguos(prev => ({...prev, [grupo[0].chave]: l}))}/>
-              <span>{l.matricula || "Sem matrícula"} · {l.cargo}</span>
-            </label>
-            {l.problema && selecionadosAmbiguos[grupo[0].chave] === l && <label className="pending-classification">Classificação para este registro
-              <select value={correcoesAmbiguos[grupo[0].chave] || ""} onChange={e => setCorrecoesAmbiguos(prev => ({...prev,[grupo[0].chave]:e.target.value}))}>
-                <option value="">Selecione...</option>{(ehMedico(l.cargo) ? ESPECIALIDADES : UNIDADES).map(op=><option key={op} value={op}>{op}</option>)}
-              </select>
-            </label>})}
+            {grupo.map((l, j) => <div className="duplicate-candidate" key={j}>
+              <label className="duplicate-option">
+                <input type="radio" name={`duplicado-${i}`} checked={selecionadosAmbiguos[grupo[0].chave] === l}
+                  onChange={() => setSelecionadosAmbiguos(prev => ({...prev, [grupo[0].chave]: l}))}/>
+                <span>{l.matricula || "Sem matrícula"} · {l.cargo}</span>
+              </label>
+              {l.problema && selecionadosAmbiguos[grupo[0].chave] === l && <label className="pending-classification">Classificação para este registro
+                <select value={correcoesAmbiguos[grupo[0].chave] || ""} onChange={e => setCorrecoesAmbiguos(prev => ({...prev,[grupo[0].chave]:e.target.value}))}>
+                  <option value="">Selecione...</option>{(ehMedico(l.cargo) ? ESPECIALIDADES : UNIDADES).map(op=><option key={op} value={op}>{op}</option>)}
+                </select>
+              </label>}
+            </div>)}
           </div>)}
         </div>}
         {analise.pendentes?.length > 0 && <div className="review-details">
