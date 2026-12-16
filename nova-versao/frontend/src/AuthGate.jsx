@@ -61,7 +61,7 @@ export default function AuthGate({ render }) {
         body: JSON.stringify({ username: username.trim(), password }),
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.detail || data.message || "Usuário ou senha inválidos.");
+      if (!response.ok) throw new Error(data.detail || data.message || data.erro || "Usuário ou senha inválidos.");
       setAuthToken(data.token);
       setPassword("");
       setPerfil({ username: data.username, perfil: data.perfil });
