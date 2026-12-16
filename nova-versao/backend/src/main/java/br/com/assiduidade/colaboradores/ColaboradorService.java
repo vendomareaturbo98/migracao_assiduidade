@@ -128,15 +128,24 @@ public class ColaboradorService {
     public ResultadoImportacao analisar(MultipartFile arquivo, int aba) {
         List<LinhaImportacao> linhas = ler(arquivo, aba);
         Map<String,List<LinhaImportacao>> grupos=new LinkedHashMap<>();
-        List<LinhaImportacao> pendentes=linhas.stream().filter(l -> l.problema()!=null && !l.problema().isBlank()).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
-        linhas.stream().filter(l -> l.problema()==null || l.problema().isBlank()).forEach(l -> grupos.computeIfAbsent(l.chave(),k->new ArrayList<>()).add(l));
-        List<LinhaImportacao> excluidos=new ArrayList<>(), ambiguos=new ArrayList<>(), candidatas=new ArrayList<>();
+        linhas.forEach(l -> grupos.computeIfAbsent(l.chave(),k->new ArrayList<>()).add(l));
+        List<LinhaImportacao> excluidos=new ArrayList<>(), ambiguos=new ArrayList<>(), candidatas=new ArrayList<>(), pendentes=new ArrayList<>();
         for (List<LinhaImportacao> grupo:grupos.values()) {
-            if (grupo.size()==1) { candidatas.addAll(grupo); continue; }
+            if (grupo.size()==1) {
+                LinhaImportacao unica=grupo.get(0);
+                if(unica.problema()!=null && !unica.problema().isBlank()) pendentes.add(unica);
+                else candidatas.add(unica);
+                continue;
+            }
             List<LinhaImportacao> rju=grupo.stream().filter(this::ehRju).toList();
             List<LinhaImportacao> nao=grupo.stream().filter(l->!ehRju(l)).toList();
-            if (!rju.isEmpty() && !nao.isEmpty()) { excluidos.addAll(rju); candidatas.addAll(nao); }
-            else ambiguos.addAll(grupo);
+            if (!rju.isEmpty() && !nao.isEmpty()) {
+                excluidos.addAll(rju);
+                for(LinhaImportacao l:nao) {
+                    if(l.problema()!=null && !l.problema().isBlank()) pendentes.add(l);
+                    else candidatas.add(l);
+                }
+            } else ambiguos.addAll(grupo);
         }
         Map<String,Long> qtd=new HashMap<>();
         candidatas.forEach(l->qtd.merge(l.chave(),1L,Long::sum));
