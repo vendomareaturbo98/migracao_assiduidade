@@ -24,7 +24,7 @@ public class PresencaExternaService {
         "Acadêmico de Enfermagem",
         "Acadêmico de Técnico de Enfermagem"
     );
-    private static final List<String> VINCULOS = List.of("Hubrasil", "RJU", "UFU", "ESTES");
+    private static final List<String> VINCULOS = List.of("HuBrasil", "RJU", "UFU", "ESTES");
 
     private final JdbcTemplate jdbc;
 
