@@ -87,7 +87,7 @@ export default function App({ perfil, onSignOut }) {
               <span className="status-dot conectada" />
               Ambiente de desenvolvimento · {perfil?.perfil === "ADMIN" ? "Administrador" : "Consulta"}
             </div>
-            <span style={{ color: "#657187", fontSize: 12 }}>{perfil?.email}</span>
+            <span style={{ color: "#657187", fontSize: 12 }}>{perfil?.username}</span>
             <button type="button" onClick={onSignOut} style={{ border: "1px solid #dce2eb", borderRadius: 8, padding: "8px 11px", color: "#40516a", background: "#fff", cursor: "pointer", fontSize: 12 }}>Sair</button>
           </div>
         </header>
