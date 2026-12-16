@@ -151,7 +151,6 @@ export default function CollaboratorsPage() {
 
   const filtrados = useMemo(() => {
     const termo = busca.trim().toLocaleLowerCase("pt-BR");
-    if (!termo) return registros;
     return registros.filter(c => {
       const correspondeBusca = !termo || [c.nome, c.matricula, c.cargo, c.unidade, c.especialidade].some(v => String(v ?? "").toLocaleLowerCase("pt-BR").includes(termo));
       const correspondeArea = areaSelecionada === "Médicos" ? Boolean(c.especialidade) && (!especialidadeSelecionada || c.especialidade === especialidadeSelecionada)
