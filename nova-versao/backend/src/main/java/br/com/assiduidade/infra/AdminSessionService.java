@@ -16,6 +16,7 @@ public class AdminSessionService {
     private final String configuredPassword;
     private final SecureRandom random = new SecureRandom();
     private final Map<String, SessionEntry> sessions = new ConcurrentHashMap<>();
+    private final Map<String, FailureEntry> failedLogins = new ConcurrentHashMap<>();
 
     public AdminSessionService(
         @Value("${APP_ADMIN_USERNAME:}") String configuredUsername,
@@ -37,6 +38,26 @@ public class AdminSessionService {
         byte[] suppliedPassword = password.getBytes(java.nio.charset.StandardCharsets.UTF_8);
         return java.security.MessageDigest.isEqual(expectedUser, suppliedUser)
             & java.security.MessageDigest.isEqual(expectedPassword, suppliedPassword);
+    }
+
+    public boolean isLoginBlocked(String clientKey) {
+        FailureEntry entry = failedLogins.get(clientKey);
+        if (entry == null || entry.blockedUntil() == null) return false;
+        if (entry.blockedUntil().isAfter(Instant.now())) return true;
+        failedLogins.remove(clientKey);
+        return false;
+    }
+
+    public void registerFailedLogin(String clientKey) {
+        failedLogins.compute(clientKey, (key, previous) -> {
+            int attempts = previous == null ? 1 : previous.attempts() + 1;
+            Instant blockedUntil = attempts >= 5 ? Instant.now().plusSeconds(15 * 60) : null;
+            return new FailureEntry(attempts, blockedUntil);
+        });
+    }
+
+    public void clearFailedLogins(String clientKey) {
+        failedLogins.remove(clientKey);
     }
 
     public String createSession(String username) {
@@ -63,4 +84,5 @@ public class AdminSessionService {
     }
 
     private record SessionEntry(String username, Instant expiresAt) {}
+    private record FailureEntry(int attempts, Instant blockedUntil) {}
 }
