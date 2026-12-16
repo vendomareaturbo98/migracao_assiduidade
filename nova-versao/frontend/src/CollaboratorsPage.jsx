@@ -130,6 +130,7 @@ export default function CollaboratorsPage() {
   const [analise, setAnalise] = useState(null);
   const [importando, setImportando] = useState(false);
   const [selecionadosAmbiguos, setSelecionadosAmbiguos] = useState({});
+  const [correcoesAmbiguos, setCorrecoesAmbiguos] = useState({});
   const [correcoesPendentes, setCorrecoesPendentes] = useState({});
   const [areaSelecionada, setAreaSelecionada] = useState("UCM");
   const [especialidadeSelecionada, setEspecialidadeSelecionada] = useState("Clínica Médica");
@@ -198,7 +199,7 @@ export default function CollaboratorsPage() {
   }
 
   async function selecionarArquivo(file) {
-    setArquivo(file || null); setAnalise(null); setSelecionadosAmbiguos({}); setCorrecoesPendentes({}); setAbas([]); setAbaSelecionada("0");
+    setArquivo(file || null); setAnalise(null); setSelecionadosAmbiguos({}); setCorrecoesAmbiguos({}); setCorrecoesPendentes({}); setAbas([]); setAbaSelecionada("0");
     if (!file) return;
     const nome = file.name.toLocaleLowerCase("pt-BR");
     if (nome.endsWith(".xls") || nome.endsWith(".xlsx")) {
@@ -213,11 +214,17 @@ export default function CollaboratorsPage() {
     setErro(""); setAviso(""); setAnalise(null);
     try {
       const data = await requisicao(`/importacao/analisar?aba=${abaSelecionada}`, { method: "POST", body });
-      setAnalise(data); setCorrecoesPendentes({});
+      setAnalise(data); setCorrecoesAmbiguos({}); setCorrecoesPendentes({});
     } catch (e) { setErro(e.message); }
   }
   async function confirmarImportacao() {
-    const escolhidos = Object.values(selecionadosAmbiguos).filter(Boolean);
+    const escolhidos = Object.entries(selecionadosAmbiguos).flatMap(([chave,l]) => {
+      if (!l) return [];
+      if (!l.problema) return [l];
+      const valor = correcoesAmbiguos[chave];
+      if (!valor) return [];
+      return [{ ...l, unidade: ehMedico(l.cargo) ? null : valor, especialidade: ehMedico(l.cargo) ? valor : null, problema: null }];
+    });
     const corrigidos = (analise?.pendentes || []).flatMap((l, i) => {
       const valor = correcoesPendentes[i];
       if (!valor || valor === "DESCARTAR") return [];
@@ -232,7 +239,7 @@ export default function CollaboratorsPage() {
         body: JSON.stringify({ registros }),
       });
       setAviso(`Importação concluída: ${data.inseridos} inseridos e ${data.atualizados} atualizados.`);
-      setAnalise(null); setSelecionadosAmbiguos({}); setCorrecoesPendentes({}); setArquivo(null); setAbas([]); if (fileRef.current) fileRef.current.value = "";
+      setAnalise(null); setSelecionadosAmbiguos({}); setCorrecoesAmbiguos({}); setCorrecoesPendentes({}); setArquivo(null); setAbas([]); if (fileRef.current) fileRef.current.value = "";
       await carregar();
     } catch (e) { setErro(e.message); }
     finally { setImportando(false); }
@@ -319,7 +326,12 @@ export default function CollaboratorsPage() {
               <input type="radio" name={`duplicado-${i}`} checked={selecionadosAmbiguos[grupo[0].chave] === l}
                 onChange={() => setSelecionadosAmbiguos(prev => ({...prev, [grupo[0].chave]: l}))}/>
               <span>{l.matricula || "Sem matrícula"} · {l.cargo}</span>
-            </label>)}
+            </label>
+            {l.problema && selecionadosAmbiguos[grupo[0].chave] === l && <label className="pending-classification">Classificação para este registro
+              <select value={correcoesAmbiguos[grupo[0].chave] || ""} onChange={e => setCorrecoesAmbiguos(prev => ({...prev,[grupo[0].chave]:e.target.value}))}>
+                <option value="">Selecione...</option>{(ehMedico(l.cargo) ? ESPECIALIDADES : UNIDADES).map(op=><option key={op} value={op}>{op}</option>)}
+              </select>
+            </label>})}
           </div>)}
         </div>}
         {analise.pendentes?.length > 0 && <div className="review-details">
@@ -337,7 +349,7 @@ export default function CollaboratorsPage() {
           </div>)}
         </div>}
         {analise.excluidosRju?.length > 0 && <details className="review-details"><summary>Ver {analise.excluidosRju.length} registros excluídos por RJU</summary><ul className="review-list">{analise.excluidosRju.map((l, i) => <li key={i}><strong>{l.nome}</strong><span>{l.matricula || "Sem matrícula"} · {l.cargo}</span></li>)}</ul></details>}
-        <div className="review-actions"><button className="collab-button secondary" onClick={() => {setAnalise(null); setSelecionadosAmbiguos({}); setCorrecoesPendentes({});}}>Cancelar análise</button><button className="collab-button primary" onClick={confirmarImportacao} disabled={(!(analise.importaveis?.length) && !Object.values(selecionadosAmbiguos).some(Boolean) && !Object.values(correcoesPendentes).some(v => v && v !== "DESCARTAR")) || importando}>{importando ? "Importando..." : `Confirmar ${(analise.importaveis?.length || 0) + Object.values(selecionadosAmbiguos).filter(Boolean).length + Object.values(correcoesPendentes).filter(v => v && v !== "DESCARTAR").length} registros`}</button></div>
+        <div className="review-actions"><button className="collab-button secondary" onClick={() => {setAnalise(null); setSelecionadosAmbiguos({}); setCorrecoesAmbiguos({}); setCorrecoesPendentes({});}}>Cancelar análise</button><button className="collab-button primary" onClick={confirmarImportacao} disabled={(!(analise.importaveis?.length) && !Object.entries(selecionadosAmbiguos).some(([k,l]) => l && (!l.problema || correcoesAmbiguos[k])) && !Object.values(correcoesPendentes).some(v => v && v !== "DESCARTAR")) || importando}>{importando ? "Importando..." : `Confirmar ${(analise.importaveis?.length || 0) + Object.entries(selecionadosAmbiguos).filter(([k,l]) => l && (!l.problema || correcoesAmbiguos[k])).length + Object.values(correcoesPendentes).filter(v => v && v !== "DESCARTAR").length} registros`}</button></div>
       </div>}
     </div>
 
