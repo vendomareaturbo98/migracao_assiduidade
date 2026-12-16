@@ -6,7 +6,7 @@ import { apiFetch } from "./lib/api.js";
 const API = import.meta.env.VITE_API_URL || "";
 const UNIDADES = ["UCM", "Infectologia", "CREDESH"];
 const ESPECIALIDADES = ["Clínica Médica", "Infectologia", "Geriatria", "Endocrinologia", "Dermatologia", "Reumatologia", "TRR", "CREDESH"];
-const ehMedico = (cargo) => String(cargo || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().includes("medic");
+const ehMedico = (cargo) => String(cargo || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes("medic");
 const vazio = { nome: "", matricula: "", cargo: "", unidade: "", especialidade: "" };
 
 async function requisicaoAfastamentos(path, options = {}) {
