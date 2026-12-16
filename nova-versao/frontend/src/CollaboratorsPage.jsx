@@ -4,7 +4,10 @@ import "./CollaboratorsPage.css";
 import { apiFetch } from "./lib/api.js";
 
 const API = import.meta.env.VITE_API_URL || "";
-const vazio = { nome: "", matricula: "", cargo: "" };
+const UNIDADES = ["UCM", "Infectologia", "CREDESH"];
+const ESPECIALIDADES = ["Clínica Médica", "Infectologia", "Geriatria", "Endocrinologia", "Dermatologia", "Reumatologia", "TRR", "CREDESH"];
+const ehMedico = (cargo) => String(cargo || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().includes("medic");
+const vazio = { nome: "", matricula: "", cargo: "", unidade: "", especialidade: "" };
 
 async function requisicaoAfastamentos(path, options = {}) {
   const response = await apiFetch(`${API}/api/afastamentos${path}`, options);
@@ -127,6 +130,9 @@ export default function CollaboratorsPage() {
   const [analise, setAnalise] = useState(null);
   const [importando, setImportando] = useState(false);
   const [selecionadosAmbiguos, setSelecionadosAmbiguos] = useState({});
+  const [correcoesPendentes, setCorrecoesPendentes] = useState({});
+  const [areaSelecionada, setAreaSelecionada] = useState("UCM");
+  const [especialidadeSelecionada, setEspecialidadeSelecionada] = useState("Clínica Médica");
   const [confirmacaoExclusao, setConfirmacaoExclusao] = useState(null);
   const [excluindo, setExcluindo] = useState(false);
   const [abaInterna, setAbaInterna] = useState("colaboradores");
@@ -145,11 +151,17 @@ export default function CollaboratorsPage() {
   const filtrados = useMemo(() => {
     const termo = busca.trim().toLocaleLowerCase("pt-BR");
     if (!termo) return registros;
-    return registros.filter(c => [c.nome, c.matricula, c.cargo].some(v => String(v ?? "").toLocaleLowerCase("pt-BR").includes(termo)));
-  }, [registros, busca]);
+    return registros.filter(c => {
+      const correspondeBusca = !termo || [c.nome, c.matricula, c.cargo, c.unidade, c.especialidade].some(v => String(v ?? "").toLocaleLowerCase("pt-BR").includes(termo));
+      const correspondeArea = areaSelecionada === "Médicos" ? Boolean(c.especialidade) && (!especialidadeSelecionada || c.especialidade === especialidadeSelecionada)
+        : areaSelecionada === "Sem classificação" ? !c.unidade && !c.especialidade
+        : c.unidade === areaSelecionada;
+      return correspondeBusca && correspondeArea;
+    });
+  }, [registros, busca, areaSelecionada, especialidadeSelecionada]);
 
   function abrirNovo() { setEditando(null); setForm(vazio); setModal(true); }
-  function abrirEdicao(c) { setEditando(c); setForm({ nome: c.nome, matricula: c.matricula || "", cargo: c.cargo || "" }); setModal(true); }
+  function abrirEdicao(c) { setEditando(c); setForm({ nome: c.nome, matricula: c.matricula || "", cargo: c.cargo || "", unidade: c.unidade || "", especialidade: c.especialidade || "" }); setModal(true); }
   async function salvar(e) {
     e.preventDefault(); setSalvando(true); setErro(""); setAviso("");
     try {
@@ -201,12 +213,17 @@ export default function CollaboratorsPage() {
     setErro(""); setAviso(""); setAnalise(null);
     try {
       const data = await requisicao(`/importacao/analisar?aba=${abaSelecionada}`, { method: "POST", body });
-      setAnalise(data);
+      setAnalise(data); setCorrecoesPendentes({});
     } catch (e) { setErro(e.message); }
   }
   async function confirmarImportacao() {
     const escolhidos = Object.values(selecionadosAmbiguos).filter(Boolean);
-    const registros = [...(analise?.importaveis || []), ...escolhidos];
+    const corrigidos = (analise?.pendentes || []).flatMap((l, i) => {
+      const valor = correcoesPendentes[i];
+      if (!valor || valor === "DESCARTAR") return [];
+      return [{ ...l, unidade: ehMedico(l.cargo) ? null : valor, especialidade: ehMedico(l.cargo) ? valor : null, problema: null }];
+    });
+    const registros = [...(analise?.importaveis || []), ...escolhidos, ...corrigidos];
     if (!registros.length) return;
     setImportando(true); setErro(""); setAviso("");
     try {
@@ -215,7 +232,7 @@ export default function CollaboratorsPage() {
         body: JSON.stringify({ registros }),
       });
       setAviso(`Importação concluída: ${data.inseridos} inseridos e ${data.atualizados} atualizados.`);
-      setAnalise(null); setSelecionadosAmbiguos({}); setArquivo(null); setAbas([]); if (fileRef.current) fileRef.current.value = "";
+      setAnalise(null); setSelecionadosAmbiguos({}); setCorrecoesPendentes({}); setArquivo(null); setAbas([]); if (fileRef.current) fileRef.current.value = "";
       await carregar();
     } catch (e) { setErro(e.message); }
     finally { setImportando(false); }
@@ -235,9 +252,13 @@ export default function CollaboratorsPage() {
 
     <div className="collab-subtabs"><button className={abaInterna === "colaboradores" ? "active" : ""} onClick={() => setAbaInterna("colaboradores")}>Colaboradores</button><button className={abaInterna === "afastamentos" ? "active" : ""} onClick={() => setAbaInterna("afastamentos")}>Afastamentos</button></div>
     {abaInterna === "afastamentos" ? <AfastamentosTab /> : <>
+    <div className="collab-area-tabs">
+      {["UCM", "Infectologia", "CREDESH", "Médicos", "Sem classificação"].map(area => <button key={area} className={areaSelecionada === area ? "active" : ""} onClick={() => {setAreaSelecionada(area); setEspecialidadeSelecionada("Clínica Médica");}}>{area}</button>)}
+    </div>
+    {areaSelecionada === "Médicos" && <div className="collab-specialty-tabs">{ESPECIALIDADES.map(esp => <button key={esp} className={especialidadeSelecionada === esp ? "active" : ""} onClick={() => setEspecialidadeSelecionada(esp)}>{esp}</button>)}</div>}
     <div className="collab-summary">
       <div className="collab-summary-icon"><Users size={20}/></div>
-      <div><strong>{registros.length}</strong><span>{filtro === "ativos" ? "colaboradores ativos" : "colaboradores encontrados"}</span></div>
+      <div><strong>{filtrados.length}</strong><span>{areaSelecionada === "Médicos" ? `médicos · ${especialidadeSelecionada}` : areaSelecionada === "Sem classificação" ? "sem classificação" : `registros · ${areaSelecionada}`}</span></div>
       <span className="collab-summary-note">Dados carregados da API</span>
     </div>
 
@@ -280,12 +301,13 @@ export default function CollaboratorsPage() {
         {abas.length > 1 && <label className="import-sheet-select">Aba da planilha<select value={abaSelecionada} onChange={e => setAbaSelecionada(e.target.value)}>{abas.map((nome, i) => <option key={`${nome}-${i}`} value={i}>{nome}</option>)}</select></label>}
         <button className="collab-button secondary" onClick={analisarArquivo} disabled={!arquivo}><FileSpreadsheet size={16}/> Analisar arquivo</button>
       </div>
-      <p className="import-hint">Formatos aceitos: CSV, XLS e XLSX. Cabeçalhos: Nome, Matrícula e Cargo Efetivo. A análise não altera o banco.</p>
+      <p className="import-hint">Formatos aceitos: CSV, XLS e XLSX. Cabeçalhos: Nome, Matrícula, Cargo Efetivo e Especialização/Unidade. A análise não altera o banco.</p>
       {analise && <div className="import-review">
         <div className="review-stats">
           <div><strong>{analise.importaveis?.length || 0}</strong><span>Importáveis</span></div>
           <div><strong>{analise.excluidosRju?.length || 0}</strong><span>Excluídos por RJU</span></div>
-          <div><strong>{analise.ambiguos?.length || 0}</strong><span>Ambíguos</span></div>
+          <div><strong>{analise.ambiguos?.length || 0}</strong><span>Duplicidades</span></div>
+          <div><strong>{analise.pendentes?.length || 0}</strong><span>Classificação pendente</span></div>
         </div>
         {analise.importaveis?.length > 0 && <details className="review-details"><summary>Conferir registros que serão importados</summary><ul className="review-list">{analise.importaveis.map((l, i) => <li key={i}><strong>{l.nome}</strong><span>{l.matricula || "Sem matrícula"} · {l.cargo}</span><button type="button" className="remove-import-item" onClick={() => setAnalise(prev => ({...prev, importaveis: prev.importaveis.filter((_, index) => index !== i)}))}>Remover</button></li>)}</ul></details>}
         {analise.ambiguos?.length > 0 && <div className="review-details">
@@ -298,6 +320,20 @@ export default function CollaboratorsPage() {
                 onChange={() => setSelecionadosAmbiguos(prev => ({...prev, [grupo[0].chave]: l}))}/>
               <span>{l.matricula || "Sem matrícula"} · {l.cargo}</span>
             </label>)}
+          </div>)}
+        </div>}
+        {analise.pendentes?.length > 0 && <div className="review-details">
+          <strong className="review-section-title">Classificação pendente — corrija ou descarte cada registro</strong>
+          <p className="review-help">A categoria depende do cargo efetivo. Registros não corrigidos serão descartados; os demais poderão ser importados normalmente.</p>
+          {analise.pendentes.map((l, i) => <div className="duplicate-group" key={i}>
+            <strong>{l.nome}</strong><span>{l.matricula || "Sem matrícula"} · {l.cargo}</span><small>{l.problema}</small>
+            <label className="pending-classification">{ehMedico(l.cargo) ? "Especialidade médica" : "Unidade"}
+              <select value={correcoesPendentes[i] || ""} onChange={e => setCorrecoesPendentes(prev => ({...prev,[i]:e.target.value}))}>
+                <option value="">Selecione para corrigir...</option>
+                {(ehMedico(l.cargo) ? ESPECIALIDADES : UNIDADES).map(op => <option key={op} value={op}>{op}</option>)}
+              </select>
+            </label>
+            <button type="button" className="remove-import-item" onClick={() => setCorrecoesPendentes(prev => ({...prev,[i]:"DESCARTAR"}))}>{correcoesPendentes[i] === "DESCARTAR" ? "Registro descartado" : "Descartar registro"}</button>
           </div>)}
         </div>}
         {analise.excluidosRju?.length > 0 && <details className="review-details"><summary>Ver {analise.excluidosRju.length} registros excluídos por RJU</summary><ul className="review-list">{analise.excluidosRju.map((l, i) => <li key={i}><strong>{l.nome}</strong><span>{l.matricula || "Sem matrícula"} · {l.cargo}</span></li>)}</ul></details>}
@@ -319,7 +355,8 @@ export default function CollaboratorsPage() {
         <div className="modal-heading"><div><h3>{editando ? "Editar colaborador" : "Novo colaborador"}</h3><p>Preencha os dados cadastrais.</p></div><button type="button" className="collab-icon-button" onClick={() => setModal(false)} aria-label="Fechar"><X size={18}/></button></div>
         <label>Nome completo<input required autoFocus value={form.nome} onChange={e => setForm({...form,nome:e.target.value})} maxLength="250"/></label>
         <label>Matrícula<input value={form.matricula} onChange={e => setForm({...form,matricula:e.target.value})} maxLength="80"/></label>
-        <label>Cargo efetivo<input required value={form.cargo} onChange={e => setForm({...form,cargo:e.target.value})} maxLength="180"/></label>
+        <label>Cargo efetivo<input required value={form.cargo} onChange={e => setForm({...form,cargo:e.target.value,unidade:"",especialidade:""})} maxLength="180"/></label>
+        <label>{ehMedico(form.cargo) ? "Especialidade médica" : "Unidade"}<select required value={ehMedico(form.cargo) ? form.especialidade : form.unidade} onChange={e => setForm({...form,unidade:ehMedico(form.cargo) ? "" : e.target.value,especialidade:ehMedico(form.cargo) ? e.target.value : ""})}><option value="">Selecione...</option>{(ehMedico(form.cargo) ? ESPECIALIDADES : UNIDADES).map(op=><option key={op} value={op}>{op}</option>)}</select></label>
         <div className="modal-actions"><button type="button" className="collab-button secondary" onClick={() => setModal(false)}>Cancelar</button><button className="collab-button primary" disabled={salvando}>{salvando ? "Salvando..." : "Salvar colaborador"}</button></div>
       </form>
     </div>}
