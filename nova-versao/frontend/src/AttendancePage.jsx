@@ -12,7 +12,7 @@ const CARGOS_EXTERNOS = [
   "Acadêmico de Enfermagem",
   "Acadêmico de Técnico de Enfermagem",
 ];
-const VINCULOS_EXTERNOS = ["Hubrasil", "RJU", "UFU", "ESTES"];
+const VINCULOS_EXTERNOS = ["HuBrasil", "RJU", "UFU", "ESTES"];
 
 function formatDate(value) {
   if (!value) return "";
