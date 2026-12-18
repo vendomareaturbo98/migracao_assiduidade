@@ -73,7 +73,7 @@ public class PresencaExternaService {
             LEFT JOIN membros_externos m ON m.matricula = ?
             LEFT JOIN presencas_externos p
                 ON p.treinamento_id = t.id AND p.membro_externo_id = m.id
-            WHERE t.situacao NOT IN ('Cancelado', 'Remarcado')
+            WHERE t.situacao NOT IN ('Cancelado', 'Remarcado', 'Realizado')
               AND (LEFT(t.data, 10) = ?
                    OR LEFT(COALESCE(t.data_dia2, ''), 10) = ?)
             ORDER BY t.hora_inicio, t.id
@@ -95,7 +95,7 @@ public class PresencaExternaService {
             },
             valor, hoje.toString(), hoje.toString()
         );
-        return new ConsultaResponse(treinamentos);
+        return new ConsultaResponse(nome, treinamentos);
     }
 
     @Transactional
