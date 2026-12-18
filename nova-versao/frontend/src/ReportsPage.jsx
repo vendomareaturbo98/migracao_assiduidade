@@ -4,6 +4,7 @@ import {
   Search, TrendingUp, Users, UserCheck, UserX, X, ChevronRight
 } from "lucide-react";
 import { apiFetch } from "./lib/api.js";
+import { usePagination, Pagination } from "./Pagination.jsx";
 import "./ReportsPage.css";
 
 const API = import.meta.env.VITE_API_URL || "";
@@ -134,6 +135,7 @@ export default function ReportsPage() {
       )
     );
   }, [resumo, busca]);
+  const paginaColaboradores = usePagination(colaboradores, busca);
 
   return (
     <section className="reports-page">
@@ -204,7 +206,7 @@ export default function ReportsPage() {
           <div className="reports-table-wrap"><table className="reports-table">
             <thead><tr><th>Colaborador</th><th>Matrícula</th><th>Cargo</th><th>Presenças</th><th>Faltas</th><th>Participações</th><th>Assiduidade</th><th></th></tr></thead>
             <tbody>
-              {colaboradores.length ? colaboradores.map(c => <tr key={c.colaboradorId}>
+              {colaboradores.length ? paginaColaboradores.items.map(c => <tr key={c.colaboradorId}>
                 <td><strong>{c.nome}</strong></td><td>{c.matricula || "—"}</td><td>{c.cargo || "—"}</td>
                 <td className="reports-positive">{c.presencas}</td><td className="reports-negative">{c.faltas}</td><td>{c.participacoes}</td>
                 <td><span className={`reports-rate ${c.taxaAssiduidade <= 30 ? "low" : "normal"}`}>{percentual(c.taxaAssiduidade)}</span></td>
@@ -212,6 +214,7 @@ export default function ReportsPage() {
               </tr>) : <tr><td colSpan="8" className="reports-empty">Nenhum colaborador encontrado.</td></tr>}
             </tbody>
           </table></div>
+          <Pagination page={paginaColaboradores.page} total={colaboradores.length} pageCount={paginaColaboradores.pageCount} onPageChange={paginaColaboradores.setPage}/>
           <div className="reports-table-footer">Uma participação por colaborador em cada treinamento, independentemente de o treinamento ocorrer em um ou dois dias.</div>
         </article>
       </>}

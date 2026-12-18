@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Clock3, RefreshCw, Search, Users, UserPlus, UserMinus } from "lucide-react";
 import "./PresencesPage.css";
 import { apiFetch } from "./lib/api.js";
+import { usePagination, Pagination } from "./Pagination.jsx";
 
 const API = import.meta.env.VITE_API_URL || "";
 
@@ -136,6 +137,9 @@ export default function PresencesPage() {
       (!termo || [c.nome, c.matricula, c.cargo].some(v => String(v || "").toLocaleLowerCase("pt-BR").includes(termo)));
   });
 
+  const paginaParticipantes = usePagination(participantes, `${treinamentoId}-${busca}`);
+  const paginaCandidatos = usePagination(candidatosNaoElegiveis, buscaNaoElegivel);
+
   async function adicionarNaoElegivel() {
     if (!selecionadoNaoElegivel) {
       setErro("Selecione um colaborador para continuar.");
@@ -216,14 +220,17 @@ export default function PresencesPage() {
             <input className="presence-input" value={buscaNaoElegivel} onChange={e => { setBuscaNaoElegivel(e.target.value); setSelecionadoNaoElegivel(null); }} placeholder="Digite o nome ou a matrícula"/>
           </label>
           {buscandoColaboradores ? <div className="presence-empty">Carregando colaboradores...</div> : (
+            <>
             <div className="presence-candidate-list">
-              {candidatosNaoElegiveis.slice(0, 30).map(c => (
+              {paginaCandidatos.items.map(c => (
                 <button key={c.id} className={selecionadoNaoElegivel?.id === c.id ? "selected" : ""} onClick={() => setSelecionadoNaoElegivel(c)}>
                   <strong>{c.nome}</strong><span>Matrícula: {c.matricula || "—"} · {c.cargo}</span>
                 </button>
               ))}
               {!candidatosNaoElegiveis.length && <p className="presence-empty">Nenhum colaborador disponível encontrado.</p>}
             </div>
+            <Pagination page={paginaCandidatos.page} total={candidatosNaoElegiveis.length} pageCount={paginaCandidatos.pageCount} onPageChange={paginaCandidatos.setPage}/>
+            </>
           )}
           {selecionadoNaoElegivel && (
             <>
@@ -262,7 +269,7 @@ export default function PresencesPage() {
               <table className="presence-table">
                 <thead><tr><th>Participante</th><th>Matrícula</th><th>Cargo / Vínculo</th><th>Confirmação</th><th>Data do registro</th><th>Ação</th></tr></thead>
                 <tbody>
-                  {participantes.map(p => {
+                  {paginaParticipantes.items.map(p => {
                     const participanteId = p.tipoParticipante === "EXTERNO" ? p.membroExternoId : p.colaboradorId;
                     const chave = `${p.tipoParticipante}-${participanteId}`;
                     return (
@@ -297,6 +304,7 @@ export default function PresencesPage() {
                 </tbody>
               </table>
             </div>
+            <Pagination page={paginaParticipantes.page} total={participantes.length} pageCount={paginaParticipantes.pageCount} onPageChange={paginaParticipantes.setPage}/>
             <p className="presence-footnote">Toda inclusão ou retirada exige justificativa e fica registrada na auditoria. A retirada não apaga fisicamente o registro de presença.</p>
           </section>
         </>

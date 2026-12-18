@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, CalendarDays, Check, Clock3, Edit2, Plus, RefreshCw, Save, X } from "lucide-react";
 import "./TrainingPage.css";
 import { apiFetch } from "./lib/api.js";
+import { usePagination, Pagination } from "./Pagination.jsx";
 
 const API = import.meta.env.VITE_API_URL || "";
 const TODOS = "Todos os colaboradores ativos";
@@ -79,6 +80,9 @@ export default function TrainingPage() {
       (!termo || [c.nome, c.matricula, c.cargo].some(v => String(v || "").toLocaleLowerCase("pt-BR").includes(termo)))
     );
   }, [colaboradores, filtroCargo, busca]);
+
+  const paginaTreinamentos = usePagination(treinamentos, "treinamentos");
+  const paginaElegiveis = usePagination(filtrados, `${busca}-${filtroCargo}`);
 
   function atualizar(campo, valor) {
     setForm(prev => ({ ...prev, [campo]: valor }));
@@ -298,7 +302,7 @@ export default function TrainingPage() {
                 <label><input type="checkbox" checked={selecionadosVisiveis} onChange={e => selecionarVisiveis(e.target.checked)}/> Selecionar/remover todos os exibidos</label>
               </div>
               <div className="training-people-list">
-                {filtrados.map(c => (
+                {paginaElegiveis.items.map(c => (
                   <label key={c.id} className="training-person">
                     <input type="checkbox" checked={form.colaboradorIds.includes(c.id)} onChange={() => alternarColaborador(c.id)}/>
                     <span><strong>{c.nome}</strong><small>{c.cargo || "Cargo não informado"} · Matrícula: {c.matricula || "não informada"}</small></span>
@@ -306,6 +310,7 @@ export default function TrainingPage() {
                 ))}
                 {!filtrados.length && <p className="training-empty">Nenhum colaborador encontrado.</p>}
               </div>
+              <Pagination page={paginaElegiveis.page} total={filtrados.length} pageCount={paginaElegiveis.pageCount} onPageChange={paginaElegiveis.setPage}/>
             </>
           )}
         </div>
@@ -333,7 +338,7 @@ export default function TrainingPage() {
             <tbody>
               {carregando ? <tr><td colSpan="6" className="training-empty">Carregando...</td></tr> :
                treinamentos.length === 0 ? <tr><td colSpan="6" className="training-empty">Nenhum treinamento cadastrado.</td></tr> :
-               treinamentos.map(t => (
+               paginaTreinamentos.items.map(t => (
                 <tr key={t.id}>
                   <td><strong>{t.titulo}</strong><small>{t.publico}</small></td>
                   <td>{dataPt(t.data)}{t.dataDia2 && <small>2º dia: {dataPt(t.dataDia2)}</small>}</td>
@@ -346,6 +351,7 @@ export default function TrainingPage() {
             </tbody>
           </table>
         </div>
+        <Pagination page={paginaTreinamentos.page} total={treinamentos.length} pageCount={paginaTreinamentos.pageCount} onPageChange={paginaTreinamentos.setPage}/>
       </section>
     </section>
   );
