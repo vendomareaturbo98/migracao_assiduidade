@@ -72,6 +72,7 @@ export default function AttendancePage() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.erro || data.message || "Não foi possível consultar seus treinamentos.");
       setTreinamentos(Array.isArray(data.treinamentos) ? data.treinamentos : []);
+      if (tipo === "colaborador") setNome(data.nome || "");
       setConsultou(true);
     } catch (error) {
       setMensagem({ tipo: "erro", texto: error.message });
@@ -148,6 +149,7 @@ export default function AttendancePage() {
               />
             </>
           )}
+          {tipo === "colaborador" && consultou && nome && <div className="attendance-message success"><span>Colaborador identificado: <strong>{nome}</strong></span></div>}
           <label htmlFor="matricula">Matrícula</label>
           <div className="attendance-input-wrap">
             <input
