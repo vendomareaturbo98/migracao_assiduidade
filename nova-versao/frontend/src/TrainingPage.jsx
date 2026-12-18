@@ -50,14 +50,14 @@ export default function TrainingPage() {
     setCarregando(true);
     setErro("");
     try {
-      const [lista, pessoas, afastados] = await Promise.all([
+      const [lista, pessoasElegiveis] = await Promise.all([
         api("/treinamentos"),
-        api("/colaboradores?ativos=true"),
-        api("/afastamentos"),
+        api("/afastamentos/colaboradores"),
       ]);
       setTreinamentos(lista);
-      const idsAfastados = new Set(afastados.map(a => String(a.colaboradorId)));
-      setColaboradores(pessoas.filter(p => !idsAfastados.has(String(p.id))));
+      // O endpoint considera somente afastamentos vigentes. Registros no histórico
+      // não impedem o colaborador de participar de novos treinamentos.
+      setColaboradores(pessoasElegiveis);
     } catch (e) {
       setErro(e.message);
     } finally {
