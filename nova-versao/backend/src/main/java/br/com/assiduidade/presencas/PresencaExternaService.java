@@ -113,7 +113,7 @@ public class PresencaExternaService {
             """
             SELECT titulo FROM treinamentos
             WHERE id = ?
-              AND situacao NOT IN ('Cancelado', 'Remarcado')
+              AND situacao NOT IN ('Cancelado', 'Remarcado', 'Realizado')
               AND (LEFT(data, 10) = ?
                    OR LEFT(COALESCE(data_dia2, ''), 10) = ?)
             """,
