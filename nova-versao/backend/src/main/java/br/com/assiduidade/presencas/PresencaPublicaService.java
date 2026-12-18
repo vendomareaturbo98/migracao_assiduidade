@@ -69,7 +69,7 @@ public class PresencaPublicaService {
                 ON e.treinamento_id = t.id AND e.colaborador_id = ?
             LEFT JOIN presencas p
                 ON p.treinamento_id = t.id
-               AND p.colaborador_id = e.colaborador_id
+               AND p.colaborador_id = ?
             WHERE (e.colaborador_id IS NOT NULL OR (
                     t.publico = 'Todos os colaboradores ativos'
                     AND NOT EXISTS (
@@ -102,7 +102,7 @@ public class PresencaPublicaService {
                     rs.getBoolean("confirmada")
                 );
             },
-            colaboradorId, colaboradorId, hoje.toString(), hoje.toString(), hoje.toString(),
+            colaboradorId, colaboradorId, colaboradorId, hoje.toString(), hoje.toString(), hoje.toString(),
             hoje.toString(), hoje.toString()
         );
 
