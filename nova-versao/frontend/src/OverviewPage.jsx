@@ -60,10 +60,11 @@ export default function OverviewPage() {
         const dataInicio = isoLocal(inicio);
         const dataFim = isoLocal(hoje);
 
-        const [resumo, colaboradores, treinamentos] = await Promise.all([
+        const [resumo, colaboradores, treinamentos, afastados] = await Promise.all([
           buscarJson(`${API_URL}/api/relatorios/resumo?apenasAtivos=true&dataInicio=${dataInicio}&dataFim=${dataFim}`),
           buscarJson(`${API_URL}/api/colaboradores?ativos=true`),
           buscarJson(`${API_URL}/api/treinamentos`),
+          buscarJson(`${API_URL}/api/afastamentos`),
         ]);
 
         if (ativo) {
@@ -71,6 +72,7 @@ export default function OverviewPage() {
             resumo,
             colaboradores,
             treinamentos,
+            afastados,
             dataInicio,
             dataFim,
           });
@@ -133,7 +135,8 @@ export default function OverviewPage() {
     }
 
     return {
-      ativos: dados.colaboradores.length,
+      ativos: Math.max(0, dados.colaboradores.length - new Set((dados.afastados || []).map(a => Number(a.colaboradorId))).size),
+      afastados: new Set((dados.afastados || []).map(a => Number(a.colaboradorId))).size,
       realizados: treinamentosRealizados.length,
       presencas,
       taxa,
@@ -168,6 +171,7 @@ export default function OverviewPage() {
           <section className="metrics-grid">
             {[
               { titulo: "Colaboradores ativos", valor: numero.format(painel.ativos), detalhe: "Cadastro atual de colaboradores", icon: Users, cor: "blue" },
+              { titulo: "Colaboradores afastados", valor: numero.format(painel.afastados), detalhe: "Afastamentos vigentes", icon: UserRound, cor: "orange" },
               { titulo: "Treinamentos realizados", valor: numero.format(painel.realizados), detalhe: "Nos últimos 6 meses", icon: GraduationCap, cor: "purple" },
               { titulo: "Participações registradas", valor: numero.format(painel.presencas), detalhe: "Presenças confirmadas", icon: ClipboardCheck, cor: "green" },
               { titulo: "Taxa de assiduidade", valor: `${painel.taxa.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`, detalhe: "Sobre as participações concluídas", icon: TrendingUp, cor: "orange" },
