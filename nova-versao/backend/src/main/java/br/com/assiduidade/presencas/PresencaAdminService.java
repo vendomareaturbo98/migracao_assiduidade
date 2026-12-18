@@ -244,6 +244,7 @@ public class PresencaAdminService {
             SELECT COUNT(*)
             FROM afastamentos a
             WHERE a.colaborador_id = ?
+              AND a.ativo = 1
               AND a.data_inicio <= CAST(? AS DATE)
               AND (a.data_fim IS NULL OR a.data_fim >= CAST(? AS DATE))
               AND (a.data_encerramento IS NULL
