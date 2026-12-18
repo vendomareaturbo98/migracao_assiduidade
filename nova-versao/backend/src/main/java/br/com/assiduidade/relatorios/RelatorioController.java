@@ -20,15 +20,21 @@ public class RelatorioController {
         this.service = service;
     }
 
+    @GetMapping("/treinamentos")
+    public java.util.List<TreinamentoOpcao> treinamentos() {
+        return service.listarTreinamentos();
+    }
+
     @GetMapping("/resumo")
     public ResumoResponse resumo(
         @RequestParam(required = false)
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
         @RequestParam(required = false)
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
-        @RequestParam(defaultValue = "false") boolean apenasAtivos
+        @RequestParam(defaultValue = "false") boolean apenasAtivos,
+        @RequestParam(required = false) Long treinamentoId
     ) {
-        return service.resumo(dataInicio, dataFim, apenasAtivos);
+        return service.resumo(dataInicio, dataFim, apenasAtivos, treinamentoId);
     }
 
     @GetMapping("/colaboradores/{id}")
@@ -37,9 +43,10 @@ public class RelatorioController {
         @RequestParam(required = false)
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
         @RequestParam(required = false)
-        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
+        @RequestParam(required = false) Long treinamentoId
     ) {
-        return service.detalhe(id, dataInicio, dataFim);
+        return service.detalhe(id, dataInicio, dataFim, treinamentoId);
     }
 
     @GetMapping("/exportar")
@@ -48,18 +55,19 @@ public class RelatorioController {
         @RequestParam(required = false)
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
         @RequestParam(required = false)
-        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
+        @RequestParam(required = false) Long treinamentoId
     ) {
         String nome;
         byte[] arquivo;
         MediaType tipo;
         if ("csv".equalsIgnoreCase(formato)) {
             nome = "relatorio-assiduidade.csv";
-            arquivo = service.exportarCsv(dataInicio, dataFim);
+            arquivo = service.exportarCsv(dataInicio, dataFim, treinamentoId);
             tipo = new MediaType("text", "csv", java.nio.charset.StandardCharsets.UTF_8);
         } else if ("xlsx".equalsIgnoreCase(formato)) {
             nome = "relatorio-assiduidade.xlsx";
-            arquivo = service.exportarExcel(dataInicio, dataFim);
+            arquivo = service.exportarExcel(dataInicio, dataFim, treinamentoId);
             tipo = MediaType.parseMediaType(
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             );
