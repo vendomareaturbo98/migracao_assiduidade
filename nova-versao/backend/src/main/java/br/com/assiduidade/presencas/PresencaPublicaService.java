@@ -65,13 +65,22 @@ public class PresencaPublicaService {
                 t.carga_horaria,
                 COALESCE(p.presente, 0) = 1 AS confirmada
             FROM treinamentos t
-            INNER JOIN elegibilidade e
-                ON e.treinamento_id = t.id
+            LEFT JOIN elegibilidade e
+                ON e.treinamento_id = t.id AND e.colaborador_id = ?
             LEFT JOIN presencas p
                 ON p.treinamento_id = t.id
-               AND p.colaborador_id = e.colaborador_id
-            WHERE e.colaborador_id = ?
-              AND t.situacao NOT IN ('Cancelado', 'Remarcado')
+               AND p.colaborador_id = ?
+            WHERE (e.colaborador_id IS NOT NULL OR (
+                    t.publico = 'Todos os colaboradores ativos'
+                    AND NOT EXISTS (
+                      SELECT 1 FROM afastamentos a
+                      WHERE a.colaborador_id=? AND a.ativo=1
+                        AND a.data_inicio <= CAST(? AS DATE)
+                        AND (a.data_fim IS NULL OR a.data_fim >= CAST(? AS DATE))
+                        AND (a.data_encerramento IS NULL OR a.data_encerramento >= CAST(? AS DATE))
+                    )
+              ))
+              AND t.situacao NOT IN ('Cancelado', 'Remarcado', 'Realizado')
               AND (
                     LEFT(t.data, 10) = ?
                     OR LEFT(COALESCE(t.data_dia2, ''), 10) = ?
@@ -93,12 +102,12 @@ public class PresencaPublicaService {
                     rs.getBoolean("confirmada")
                 );
             },
-            colaboradorId,
-            hoje.toString(),
-            hoje.toString()
+            colaboradorId, colaboradorId, colaboradorId, hoje.toString(), hoje.toString(), hoje.toString(),
+            hoje.toString(), hoje.toString()
         );
 
-        return new ConsultaResponse(treinamentos);
+        String nome = jdbc.queryForObject("SELECT nome FROM colaboradores WHERE id=?", String.class, colaboradorId);
+        return new ConsultaResponse(nome, treinamentos);
     }
 
     @Transactional
@@ -115,7 +124,7 @@ public class PresencaPublicaService {
             SELECT titulo
             FROM treinamentos
             WHERE id = ?
-              AND situacao NOT IN ('Cancelado', 'Remarcado')
+              AND situacao NOT IN ('Cancelado', 'Remarcado', 'Realizado')
               AND (
                     LEFT(data, 10) = ?
                     OR LEFT(COALESCE(data_dia2, ''), 10) = ?
@@ -135,13 +144,19 @@ public class PresencaPublicaService {
 
         Integer elegivel = jdbc.queryForObject(
             """
-            SELECT COUNT(*)
-            FROM elegibilidade
-            WHERE treinamento_id = ? AND colaborador_id = ?
+            SELECT COUNT(*) FROM treinamentos t
+            WHERE t.id=? AND (
+              EXISTS (SELECT 1 FROM elegibilidade e WHERE e.treinamento_id=t.id AND e.colaborador_id=?)
+              OR (t.publico='Todos os colaboradores ativos' AND NOT EXISTS (
+                SELECT 1 FROM afastamentos a WHERE a.colaborador_id=? AND a.ativo=1
+                  AND a.data_inicio <= CAST(? AS DATE)
+                  AND (a.data_fim IS NULL OR a.data_fim >= CAST(? AS DATE))
+                  AND (a.data_encerramento IS NULL OR a.data_encerramento >= CAST(? AS DATE))
+              ))
+            )
             """,
             Integer.class,
-            request.treinamentoId(),
-            colaboradorId
+            request.treinamentoId(), colaboradorId, colaboradorId, hoje, hoje, hoje
         );
 
         if (elegivel == null || elegivel == 0) {
@@ -149,6 +164,12 @@ public class PresencaPublicaService {
                 "Você não está na lista de participantes deste treinamento."
             );
         }
+
+        Integer afastadoHoje = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM afastamentos WHERE colaborador_id=? AND ativo=1 AND data_inicio<=? AND (data_fim IS NULL OR data_fim>=?) AND (data_encerramento IS NULL OR data_encerramento>=?)",
+            Integer.class, colaboradorId, hoje, hoje, hoje
+        );
+        if (afastadoHoje != null && afastadoHoje > 0) throw new IllegalArgumentException("Seu afastamento está vigente hoje. A presença não pode ser confirmada.");
 
         int alteradas = jdbc.update(
             """

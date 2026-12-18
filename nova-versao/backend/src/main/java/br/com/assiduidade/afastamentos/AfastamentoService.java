@@ -101,7 +101,15 @@ private static String descricaoMotivo(String cargo, String codigo) {
     }
 
     public List<ColaboradorOpcao> listarColaboradores() {
-        return jdbc.query("SELECT id,nome,cargo FROM colaboradores WHERE ativo=1 ORDER BY nome",
+        return jdbc.query("""
+            SELECT c.id,c.nome,c.cargo FROM colaboradores c
+            WHERE c.ativo=1 AND NOT EXISTS (
+              SELECT 1 FROM afastamentos a WHERE a.colaborador_id=c.id AND a.ativo=1
+                AND a.data_inicio <= CURRENT_DATE
+                AND (a.data_fim IS NULL OR a.data_fim >= CURRENT_DATE)
+                AND (a.data_encerramento IS NULL OR a.data_encerramento >= CURRENT_DATE)
+            ) ORDER BY c.nome
+            """,
             (rs, row) -> {
                 String cargo = rs.getString("cargo");
                 return new ColaboradorOpcao(rs.getLong("id"), rs.getString("nome"), cargo,

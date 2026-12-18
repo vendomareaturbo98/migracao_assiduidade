@@ -128,7 +128,24 @@ public class PresencaAdminService {
             throw new NoSuchElementException("Treinamento não encontrado.");
         }
 
+        validarTreinamentoNaoRealizado(treinamentoId);
         String tipo = request.tipoParticipante();
+        if ("COLABORADOR".equals(tipo) && Boolean.TRUE.equals(request.presente())) {
+            List<List<LocalDate>> datas = jdbc.query("""
+                SELECT CAST(data AS DATE) AS dia1, CAST(NULLIF(data_dia2, '') AS DATE) AS dia2
+                FROM treinamentos WHERE id=?
+                """, (rs,row) -> {
+                    List<LocalDate> dias = new ArrayList<>();
+                    dias.add(rs.getDate("dia1").toLocalDate());
+                    java.sql.Date dia2 = rs.getDate("dia2");
+                    if (dia2 != null) dias.add(dia2.toLocalDate());
+                    return dias;
+                }, treinamentoId);
+            List<LocalDate> diasTreinamento = datas.stream().flatMap(List::stream).toList();
+            if (!diasTreinamento.isEmpty() && diasTreinamento.stream().allMatch(d -> estaAfastadoNaData(request.participanteId(), d))) {
+                throw new IllegalArgumentException("Este colaborador está afastado durante todo o período do treinamento.");
+            }
+        }
         String matricula;
         Integer atual;
         String acao = request.presente() ? "ADICIONOU" : "REMOVEU";
@@ -216,6 +233,12 @@ public class PresencaAdminService {
             acao, request.motivo().trim()
         );
     }
+    private void validarTreinamentoNaoRealizado(Long treinamentoId) {
+        List<String> situacoes = jdbc.query("SELECT situacao FROM treinamentos WHERE id=?", (rs,row) -> rs.getString(1), treinamentoId);
+        if (situacoes.isEmpty()) throw new NoSuchElementException("Treinamento não encontrado.");
+        if ("Realizado".equals(situacoes.get(0))) throw new IllegalStateException("O treinamento já foi marcado como realizado. Não é possível alterar presenças.");
+    }
+
     private boolean estaAfastadoNaData(Long colaboradorId, LocalDate data) {
         Integer quantidade = jdbc.queryForObject("""
             SELECT COUNT(*)
@@ -238,9 +261,7 @@ public class PresencaAdminService {
         if (colaboradorId == null || motivo == null || motivo.isBlank()) {
             throw new IllegalArgumentException("Informe o colaborador e o motivo da inclusão.");
         }
-        if (jdbc.queryForObject("SELECT COUNT(*) FROM treinamentos WHERE id = ?", Integer.class, treinamentoId) == 0) {
-            throw new NoSuchElementException("Treinamento não encontrado.");
-        }
+        validarTreinamentoNaoRealizado(treinamentoId);
 
         List<List<LocalDate>> datasEncontradas = jdbc.query("""
             SELECT CAST(data AS DATE) AS data_dia1,

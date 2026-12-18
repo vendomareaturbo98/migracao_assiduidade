@@ -50,12 +50,14 @@ export default function TrainingPage() {
     setCarregando(true);
     setErro("");
     try {
-      const [lista, pessoas] = await Promise.all([
+      const [lista, pessoas, afastados] = await Promise.all([
         api("/treinamentos"),
         api("/colaboradores?ativos=true"),
+        api("/afastamentos"),
       ]);
       setTreinamentos(lista);
-      setColaboradores(pessoas);
+      const idsAfastados = new Set(afastados.map(a => String(a.colaboradorId)));
+      setColaboradores(pessoas.filter(p => !idsAfastados.has(String(p.id))));
     } catch (e) {
       setErro(e.message);
     } finally {
@@ -173,6 +175,18 @@ export default function TrainingPage() {
     } catch (e) {
       setErro(e.message);
     }
+  }
+
+  async function excluirTreinamento(item) {
+    const confirma = window.confirm("Confirma excluir o treinamento \"" + item.titulo + "\"? As presenças, elegibilidade e auditorias vinculadas também serão excluídas.");
+    if (!confirma) return;
+    setErro(""); setAviso("");
+    try {
+      await api("/treinamentos/" + item.id, { method: "DELETE" });
+      setAviso("Treinamento excluído com sucesso.");
+      if (editando === item.id) cancelarEdicao();
+      await carregar();
+    } catch (e) { setErro(e.message); }
   }
 
   async function gerarAnexo(item) {
@@ -326,7 +340,7 @@ export default function TrainingPage() {
                   <td><span className="training-time"><Clock3 size={13}/>{t.horaInicio}–{t.horaFim}</span><small>{t.cargaHoraria} h</small></td>
                   <td>{t.totalElegiveis}</td>
                   <td><select className={`training-status status-${t.situacao.toLowerCase()}`} value={t.situacao} onChange={e => alterarSituacao(t, e.target.value)}>{SITUACOES.map(s => <option key={s}>{s}</option>)}</select></td>
-                  <td><div className="training-row-actions"><button className="training-button secondary" onClick={() => gerarAnexo(t)} disabled={gerandoAnexo === t.id}>{gerandoAnexo === t.id ? "Gerando..." : "ANEXO 0185"}</button><button className="training-icon-button" title="Editar treinamento" onClick={() => iniciarEdicao(t)}><Edit2 size={15}/></button></div></td>
+                  <td><div className="training-row-actions"><button className="training-button secondary" onClick={() => gerarAnexo(t)} disabled={gerandoAnexo === t.id}>{gerandoAnexo === t.id ? "Gerando..." : "ANEXO 0185"}</button><button className="training-icon-button" title="Editar treinamento" onClick={() => iniciarEdicao(t)}><Edit2 size={15}/></button><button className="training-icon-button danger" title="Excluir treinamento" onClick={() => excluirTreinamento(t)}><X size={15}/></button></div></td>
                 </tr>
                ))}
             </tbody>
