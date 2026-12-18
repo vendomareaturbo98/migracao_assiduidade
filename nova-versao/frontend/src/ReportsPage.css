@@ -10,8 +10,8 @@
 .reports-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; padding: 15px; border: 1px solid #e7eaf2; border-radius: 11px; background: #fff; }
 .reports-filters label { display: flex; flex-direction: column; gap: 6px; min-width: 165px; }
 .reports-filters label span { display: flex; align-items: center; gap: 6px; color: #68728a; font-size: 11px; font-weight: 650; }
-.reports-filters input, .reports-search input { min-height: 37px; border: 1px solid #e1e5ee; border-radius: 7px; padding: 0 10px; color: #35405d; background: #fff; font: inherit; font-size: 12px; outline: none; }
-.reports-filters input:focus, .reports-search input:focus { border-color: #8796bd; box-shadow: 0 0 0 3px #edf0f8; }
+.reports-filters input, .reports-filters select, .reports-search input { min-height: 37px; border: 1px solid #e1e5ee; border-radius: 7px; padding: 0 10px; color: #35405d; background: #fff; font: inherit; font-size: 12px; outline: none; }
+.reports-filters input:focus, .reports-filters select:focus, .reports-search input:focus { border-color: #8796bd; box-shadow: 0 0 0 3px #edf0f8; }
 .reports-export { display: flex; gap: 7px; margin-left: auto; }
 .reports-alert { display: flex; align-items: center; gap: 9px; padding: 11px 13px; border: 1px solid #f2d4d2; border-radius: 8px; color: #a53c39; background: #fff6f5; font-size: 12px; }
 .reports-alert span { flex: 1; }
