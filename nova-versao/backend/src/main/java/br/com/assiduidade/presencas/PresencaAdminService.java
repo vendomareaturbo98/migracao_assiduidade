@@ -130,6 +130,22 @@ public class PresencaAdminService {
 
         validarTreinamentoNaoRealizado(treinamentoId);
         String tipo = request.tipoParticipante();
+        if ("COLABORADOR".equals(tipo) && Boolean.TRUE.equals(request.presente())) {
+            List<List<LocalDate>> datas = jdbc.query("""
+                SELECT CAST(data AS DATE) AS dia1, CAST(NULLIF(data_dia2, '') AS DATE) AS dia2
+                FROM treinamentos WHERE id=?
+                """, (rs,row) -> {
+                    List<LocalDate> dias = new ArrayList<>();
+                    dias.add(rs.getDate("dia1").toLocalDate());
+                    java.sql.Date dia2 = rs.getDate("dia2");
+                    if (dia2 != null) dias.add(dia2.toLocalDate());
+                    return dias;
+                }, treinamentoId);
+            List<LocalDate> diasTreinamento = datas.stream().flatMap(List::stream).toList();
+            if (!diasTreinamento.isEmpty() && diasTreinamento.stream().allMatch(d -> estaAfastadoNaData(request.participanteId(), d))) {
+                throw new IllegalArgumentException("Este colaborador está afastado durante todo o período do treinamento.");
+            }
+        }
         String matricula;
         Integer atual;
         String acao = request.presente() ? "ADICIONOU" : "REMOVEU";
