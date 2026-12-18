@@ -44,6 +44,9 @@ function dataPt(valor) {
 export default function ReportsPage() {
   const [inicio, setInicio] = useState("");
   const [fim, setFim] = useState("");
+  const [tipoFiltro, setTipoFiltro] = useState("periodo");
+  const [treinamentoId, setTreinamentoId] = useState("");
+  const [treinamentos, setTreinamentos] = useState([]);
   const [resumo, setResumo] = useState(null);
   const [detalhe, setDetalhe] = useState(null);
   const [busca, setBusca] = useState("");
@@ -53,14 +56,22 @@ export default function ReportsPage() {
 
   const query = useMemo(() => {
     const params = new URLSearchParams();
-    if (inicio) params.set("dataInicio", inicio);
-    if (fim) params.set("dataFim", fim);
+    if (tipoFiltro === "treinamento" && treinamentoId) {
+      params.set("treinamentoId", treinamentoId);
+    } else {
+      if (inicio) params.set("dataInicio", inicio);
+      if (fim) params.set("dataFim", fim);
+    }
     const value = params.toString();
     return value ? `?${value}` : "";
-  }, [inicio, fim]);
+  }, [inicio, fim, tipoFiltro, treinamentoId]);
 
   const carregar = useCallback(async () => {
-    if (inicio && fim && fim < inicio) {
+    if (tipoFiltro === "treinamento" && !treinamentoId) {
+      setErro("Selecione um treinamento para gerar o relatório.");
+      return;
+    }
+    if (tipoFiltro === "periodo" && inicio && fim && fim < inicio) {
       setErro("A data final não pode ser anterior à data inicial.");
       return;
     }
@@ -74,9 +85,13 @@ export default function ReportsPage() {
     } finally {
       setCarregando(false);
     }
-  }, [inicio, fim, query]);
+  }, [inicio, fim, query, tipoFiltro, treinamentoId]);
 
   useEffect(() => { carregar(); }, [carregar]);
+
+  useEffect(() => {
+    requisicao("/treinamentos").then(setTreinamentos).catch(e => setErro(e.message));
+  }, []);
 
   async function abrirDetalhe(colaborador) {
     setErro("");
@@ -125,7 +140,7 @@ export default function ReportsPage() {
       <div className="reports-heading">
         <div>
           <h2>Relatório de assiduidade</h2>
-          <p>Consolidação das participações em treinamentos realizados.</p>
+          <p>{tipoFiltro === "treinamento" ? "Assiduidade dos participantes de um treinamento específico." : "Consolidação das participações em treinamentos realizados."}</p>
         </div>
         <button className="reports-button secondary" onClick={carregar} disabled={carregando}>
           <RefreshCw size={16}/> Atualizar
@@ -135,10 +150,13 @@ export default function ReportsPage() {
       {erro && <div className="reports-alert"><AlertCircle size={17}/><span>{erro}</span><button onClick={() => setErro("")} aria-label="Fechar"><X size={15}/></button></div>}
 
       <div className="reports-filters">
-        <label><span><CalendarDays size={15}/> Data inicial</span><input type="date" value={inicio} max={fim || undefined} onChange={e => setInicio(e.target.value)}/></label>
-        <label><span><CalendarDays size={15}/> Data final</span><input type="date" value={fim} min={inicio || undefined} onChange={e => setFim(e.target.value)}/></label>
-        <button className="reports-button primary" onClick={carregar} disabled={carregando}>Aplicar período</button>
-        <button className="reports-button secondary" onClick={() => {setInicio(""); setFim("");}} disabled={!inicio && !fim}>Limpar</button>
+        <label><span>Tipo de relatório</span><select value={tipoFiltro} onChange={e => {setTipoFiltro(e.target.value); setInicio(""); setFim(""); setTreinamentoId("");}}><option value="periodo">Por período</option><option value="treinamento">Por treinamento</option></select></label>
+        {tipoFiltro === "periodo" ? <>
+          <label><span><CalendarDays size={15}/> Data inicial</span><input type="date" value={inicio} max={fim || undefined} onChange={e => setInicio(e.target.value)}/></label>
+          <label><span><CalendarDays size={15}/> Data final</span><input type="date" value={fim} min={inicio || undefined} onChange={e => setFim(e.target.value)}/></label>
+        </> : <label className="reports-training-filter"><span>Treinamento realizado</span><select value={treinamentoId} onChange={e => setTreinamentoId(e.target.value)}><option value="">Selecione um treinamento</option>{treinamentos.map(t => <option key={t.id} value={t.id}>{t.titulo} — {dataPt(t.data)}</option>)}</select></label>}
+        <button className="reports-button primary" onClick={carregar} disabled={carregando || (tipoFiltro === "treinamento" && !treinamentoId)}>{tipoFiltro === "periodo" ? "Aplicar período" : "Aplicar treinamento"}</button>
+        <button className="reports-button secondary" onClick={() => {setInicio(""); setFim(""); setTreinamentoId("");}} disabled={!inicio && !fim && !treinamentoId}>Limpar</button>
         <div className="reports-export">
           <button className="reports-button secondary" onClick={() => exportar("csv")} disabled={!!exportando || carregando}><Download size={15}/>{exportando === "csv" ? "Gerando..." : "CSV"}</button>
           <button className="reports-button secondary" onClick={() => exportar("xlsx")} disabled={!!exportando || carregando}><FileSpreadsheet size={15}/>{exportando === "xlsx" ? "Gerando..." : "Excel"}</button>

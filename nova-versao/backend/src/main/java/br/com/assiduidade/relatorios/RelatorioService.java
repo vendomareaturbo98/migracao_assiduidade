@@ -61,6 +61,7 @@ public class RelatorioService {
               AND CAST(COALESCE(NULLIF(t.data_dia2, ''), t.data) AS DATE) <= CURRENT_DATE
               AND (CAST(? AS DATE) IS NULL OR CAST(t.data AS DATE) >= CAST(? AS DATE))
               AND (CAST(? AS DATE) IS NULL OR CAST(t.data AS DATE) <= CAST(? AS DATE))
+              AND (CAST(? AS BIGINT) IS NULL OR t.id = CAST(? AS BIGINT))
               AND NOT (
                   EXISTS (
                       SELECT 1 FROM afastamentos a
@@ -98,6 +99,7 @@ public class RelatorioService {
               AND CAST(COALESCE(NULLIF(t.data_dia2, ''), t.data) AS DATE) <= CURRENT_DATE
               AND (CAST(? AS DATE) IS NULL OR CAST(t.data AS DATE) >= CAST(? AS DATE))
               AND (CAST(? AS DATE) IS NULL OR CAST(t.data AS DATE) <= CAST(? AS DATE))
+              AND (CAST(? AS BIGINT) IS NULL OR t.id = CAST(? AS BIGINT))
               AND NOT EXISTS (
                   SELECT 1 FROM elegibilidade e
                   WHERE e.treinamento_id = t.id AND e.colaborador_id = c.id
@@ -130,11 +132,29 @@ public class RelatorioService {
         ORDER BY nome, data DESC, treinamento
         """;
 
+    public List<TreinamentoOpcao> listarTreinamentos() {
+        return jdbc.query("""
+            SELECT id, titulo, CAST(data AS DATE) AS data
+            FROM treinamentos
+            WHERE situacao = 'Realizado'
+              AND CAST(COALESCE(NULLIF(data_dia2, ''), data) AS DATE) <= CURRENT_DATE
+            ORDER BY CAST(data AS DATE) DESC, titulo
+            """, (rs, row) -> new TreinamentoOpcao(
+                rs.getLong("id"), rs.getString("titulo"), rs.getDate("data").toLocalDate()
+            ));
+    }
+
     private List<Participacao> consultarParticipacoes(LocalDate inicio, LocalDate fim) {
-        return consultarParticipacoes(inicio, fim, false);
+        return consultarParticipacoes(inicio, fim, false, null);
     }
 
     private List<Participacao> consultarParticipacoes(LocalDate inicio, LocalDate fim, boolean apenasAtivos) {
+        return consultarParticipacoes(inicio, fim, apenasAtivos, null);
+    }
+
+    private List<Participacao> consultarParticipacoes(
+        LocalDate inicio, LocalDate fim, boolean apenasAtivos, Long treinamentoId
+    ) {
         validarPeriodo(inicio, fim);
         String sql = apenasAtivos
             ? SQL_PARTICIPACOES
@@ -151,15 +171,20 @@ public class RelatorioService {
             rs.getDate("data").toLocalDate(),
             rs.getDate("data_fim").toLocalDate(),
             rs.getBoolean("presente")
-        ), inicio, inicio, fim, fim, inicio, inicio, fim, fim);
+        ), inicio, inicio, fim, fim, treinamentoId, treinamentoId,
+           inicio, inicio, fim, fim, treinamentoId, treinamentoId);
     }
 
     public ResumoResponse resumo(LocalDate inicio, LocalDate fim) {
-        return resumo(inicio, fim, false);
+        return resumo(inicio, fim, false, null);
     }
 
     public ResumoResponse resumo(LocalDate inicio, LocalDate fim, boolean apenasAtivos) {
-        List<Participacao> participacoes = consultarParticipacoes(inicio, fim, apenasAtivos);
+        return resumo(inicio, fim, apenasAtivos, null);
+    }
+
+    public ResumoResponse resumo(LocalDate inicio, LocalDate fim, boolean apenasAtivos, Long treinamentoId) {
+        List<Participacao> participacoes = consultarParticipacoes(inicio, fim, apenasAtivos, treinamentoId);
         long presencas = participacoes.stream().filter(Participacao::presente).count();
         long faltas = participacoes.size() - presencas;
         double taxa = calcularTaxa(presencas, participacoes.size());
@@ -206,7 +231,11 @@ public class RelatorioService {
     }
 
     public DetalheResponse detalhe(Long colaboradorId, LocalDate inicio, LocalDate fim) {
-        List<Participacao> todas = consultarParticipacoes(inicio, fim);
+        return detalhe(colaboradorId, inicio, fim, null);
+    }
+
+    public DetalheResponse detalhe(Long colaboradorId, LocalDate inicio, LocalDate fim, Long treinamentoId) {
+        List<Participacao> todas = consultarParticipacoes(inicio, fim, false, treinamentoId);
         List<Participacao> itens = todas.stream()
             .filter(p -> p.colaboradorId().equals(colaboradorId))
             .sorted(Comparator.comparing(Participacao::data).reversed())
@@ -246,7 +275,11 @@ public class RelatorioService {
     }
 
     public byte[] exportarCsv(LocalDate inicio, LocalDate fim) {
-        List<Participacao> itens = consultarParticipacoes(inicio, fim);
+        return exportarCsv(inicio, fim, null);
+    }
+
+    public byte[] exportarCsv(LocalDate inicio, LocalDate fim, Long treinamentoId) {
+        List<Participacao> itens = consultarParticipacoes(inicio, fim, false, treinamentoId);
         try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             out.write(new byte[] {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF});
             try (CSVPrinter csv = new CSVPrinter(
@@ -268,12 +301,16 @@ public class RelatorioService {
     }
 
     public byte[] exportarExcel(LocalDate inicio, LocalDate fim) {
+        return exportarExcel(inicio, fim, null);
+    }
+
+    public byte[] exportarExcel(LocalDate inicio, LocalDate fim, Long treinamentoId) {
         validarPeriodo(inicio, fim);
         LocalDate hoje = LocalDate.now();
         LocalDate inicioVisao = hoje.withDayOfMonth(1).minusMonths(5);
-        ResumoResponse relatorio = resumo(inicio, fim, false);
+        ResumoResponse relatorio = resumo(inicio, fim, false, treinamentoId);
         ResumoResponse visao = resumo(inicioVisao, hoje, true);
-        List<Participacao> participacoes = consultarParticipacoes(inicio, fim);
+        List<Participacao> participacoes = consultarParticipacoes(inicio, fim, false, treinamentoId);
         List<Map<String, Object>> treinamentosProximos = jdbc.queryForList("""
             SELECT titulo, CAST(data AS DATE) AS data,
                    CAST(COALESCE(NULLIF(data_dia2, ''), data) AS DATE) AS data_fim,
