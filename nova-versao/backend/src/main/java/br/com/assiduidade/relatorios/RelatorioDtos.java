@@ -6,6 +6,8 @@ import java.util.List;
 public final class RelatorioDtos {
     private RelatorioDtos() {}
 
+    public record TreinamentoOpcao(Long id, String titulo, LocalDate data) {}
+
     public record ColaboradorResumo(
         Long colaboradorId, String nome, String matricula, String cargo,
         long presencas, long faltas, long participacoes, double taxaAssiduidade
