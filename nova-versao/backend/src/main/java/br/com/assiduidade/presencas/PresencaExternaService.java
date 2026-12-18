@@ -95,7 +95,7 @@ public class PresencaExternaService {
             },
             valor, hoje.toString(), hoje.toString()
         );
-        return new ConsultaResponse(nome, treinamentos);
+        return new ConsultaResponse(treinamentos);
     }
 
     @Transactional
