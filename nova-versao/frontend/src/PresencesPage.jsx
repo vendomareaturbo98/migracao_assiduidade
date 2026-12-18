@@ -129,8 +129,6 @@ export default function PresencesPage() {
     );
   }, [lista, busca]);
 
-  const paginaParticipantes = usePagination(participantes, `${treinamentoId}-${busca}`);
-  const paginaCandidatos = usePagination(candidatosNaoElegiveis, buscaNaoElegivel);
   const pendentes = (lista?.totalElegiveis || 0) - (lista?.totalPresentes || 0);
   const idsJaListados = new Set((lista?.participantes || []).map(p => String(p.colaboradorId || "")));
   const candidatosNaoElegiveis = colaboradores.filter(c => {
@@ -138,6 +136,9 @@ export default function PresencesPage() {
     return !idsJaListados.has(String(c.id)) &&
       (!termo || [c.nome, c.matricula, c.cargo].some(v => String(v || "").toLocaleLowerCase("pt-BR").includes(termo)));
   });
+
+  const paginaParticipantes = usePagination(participantes, `${treinamentoId}-${busca}`);
+  const paginaCandidatos = usePagination(candidatosNaoElegivel, buscaNaoElegivel);
 
   async function adicionarNaoElegivel() {
     if (!selecionadoNaoElegivel) {
@@ -219,6 +220,7 @@ export default function PresencesPage() {
             <input className="presence-input" value={buscaNaoElegivel} onChange={e => { setBuscaNaoElegivel(e.target.value); setSelecionadoNaoElegivel(null); }} placeholder="Digite o nome ou a matrícula"/>
           </label>
           {buscandoColaboradores ? <div className="presence-empty">Carregando colaboradores...</div> : (
+            <>
             <div className="presence-candidate-list">
               {paginaCandidatos.items.map(c => (
                 <button key={c.id} className={selecionadoNaoElegivel?.id === c.id ? "selected" : ""} onClick={() => setSelecionadoNaoElegivel(c)}>
@@ -228,6 +230,7 @@ export default function PresencesPage() {
               {!candidatosNaoElegiveis.length && <p className="presence-empty">Nenhum colaborador disponível encontrado.</p>}
             </div>
             <Pagination page={paginaCandidatos.page} total={candidatosNaoElegiveis.length} pageCount={paginaCandidatos.pageCount} onPageChange={paginaCandidatos.setPage}/>
+            </>
           )}
           {selecionadoNaoElegivel && (
             <>
