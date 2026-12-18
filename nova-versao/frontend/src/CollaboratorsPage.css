@@ -80,3 +80,6 @@
   margin-top: 4px;
   color: #9a5a1a;
 }
+
+.leave-list-controls{display:flex;align-items:center;gap:9px;flex:1;justify-content:flex-end;min-width:0}.leave-list-heading .leave-search{width:320px;max-width:320px;flex:0 1 320px;min-width:260px}.leave-list-heading .leave-search input{min-height:35px}
+@media(max-width:650px){.leave-list-controls{width:100%;align-items:stretch;flex-direction:column}.leave-list-heading .leave-search{width:100%;max-width:none;min-width:0;flex-basis:auto}.leave-list-heading .collab-filter select{width:100%}}
