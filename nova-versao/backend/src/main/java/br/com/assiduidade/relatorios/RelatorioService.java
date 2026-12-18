@@ -8,7 +8,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
-import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -26,6 +25,7 @@ import org.apache.poi.xssf.usermodel.XSSFDrawing;
 import org.apache.poi.xssf.usermodel.XSSFClientAnchor;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.apache.poi.xssf.usermodel.XSSFChart;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xddf.usermodel.*;
 import org.apache.poi.xddf.usermodel.chart.*;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -319,7 +319,7 @@ public class RelatorioService {
             dataStyle.cloneStyleFrom(numero);
             dataStyle.setDataFormat(formatos.getFormat("dd/mm/yyyy"));
 
-            Sheet dashboard = workbook.createSheet("Dashboard");
+            XSSFSheet dashboard = (XSSFSheet) workbook.createSheet("Dashboard");
             dashboard.setDisplayGridlines(false);
             dashboard.setDefaultColumnWidth(13);
             for (int col = 0; col < 12; col++) dashboard.setColumnWidth(col, 15 * 256);
@@ -631,7 +631,7 @@ public class RelatorioService {
         return String.format(Locale.forLanguageTag("pt-BR"), "%.1f%%", valor);
     }
 
-    private static void criarGraficoLinha(Sheet sheet, int firstRow, int firstCol,
+    private static void criarGraficoLinha(XSSFSheet sheet, int firstRow, int firstCol,
                                           int lastRow, int lastCol, int ignored,
                                           int quantidade, int dataCol, int valueCol,
                                           String titulo, String eixoX, String eixoY) {
@@ -661,7 +661,7 @@ public class RelatorioService {
         chart.plot(data);
     }
 
-    private static void criarGraficoColunas(Sheet sheet, int firstRow, int firstCol,
+    private static void criarGraficoColunas(XSSFSheet sheet, int firstRow, int firstCol,
                                             int lastRow, int lastCol, int ignored,
                                             int quantidade, int categoryCol,
                                             int firstValueCol, int secondValueCol,
@@ -692,7 +692,7 @@ public class RelatorioService {
         chart.plot(data);
     }
 
-    private static void criarGraficoPizza(Sheet sheet, int firstRow, int firstCol,
+    private static void criarGraficoPizza(XSSFSheet sheet, int firstRow, int firstCol,
                                           int lastRow, int lastCol, int ignored,
                                           int quantidade, int categoryCol, int valueCol) {
         XSSFDrawing drawing = (XSSFDrawing) sheet.createDrawingPatriarch();
