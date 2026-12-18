@@ -1,6 +1,12 @@
 name: Validar schema PostgreSQL
 
 on:
+  push:
+    branches:
+      - migracao-dados-railway-2026-12-18
+    paths:
+      - "nova-versao/backend/src/main/resources/schema.sql"
+      - ".github/workflows/validate-db-schema.yml"
   pull_request:
     branches:
       - migracao-java-react-2026-11-13
