@@ -111,6 +111,12 @@ public class TreinamentoService {
     }
 
     @Transactional
+    public void excluir(Long id) {
+        buscar(id);
+        jdbc.update("DELETE FROM treinamentos WHERE id=?", id);
+    }
+
+    @Transactional
     public TreinamentoResponse alterarSituacao(Long id, SituacaoRequest req) {
         buscar(id);
         if (req == null || !SITUACOES.contains(req.situacao()))
