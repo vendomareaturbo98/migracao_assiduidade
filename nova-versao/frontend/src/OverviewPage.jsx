@@ -134,7 +134,6 @@ export default function OverviewPage() {
       });
     }
 
-    const idsAtivos = new Set(dados.colaboradores.map(c => Number(c.id)));
     const idsAfastados = new Set((dados.afastados || [])
       .map(a => Number(a.colaboradorId))
       .filter(id => idsAtivos.has(id)));
