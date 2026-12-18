@@ -138,7 +138,7 @@ export default function PresencesPage() {
   });
 
   const paginaParticipantes = usePagination(participantes, `${treinamentoId}-${busca}`);
-  const paginaCandidatos = usePagination(candidatosNaoElegivel, buscaNaoElegivel);
+  const paginaCandidatos = usePagination(candidatosNaoElegiveis, buscaNaoElegivel);
 
   async function adicionarNaoElegivel() {
     if (!selecionadoNaoElegivel) {
