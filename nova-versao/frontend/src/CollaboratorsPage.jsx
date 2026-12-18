@@ -26,6 +26,7 @@ function AfastamentosTab() {
   const [motivos, setMotivos] = useState([]);
   const [afastamentos, setAfastamentos] = useState([]);
   const [historico, setHistorico] = useState(false);
+  const [buscaAfastado, setBuscaAfastado] = useState("");
   const [form, setForm] = useState({ colaboradorId: "", tipo: "", dataInicio: new Date().toISOString().slice(0,10), dataFim: "", observacoes: "" });
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
@@ -70,6 +71,8 @@ function AfastamentosTab() {
     catch (e) { setErro(e.message); }
   }
 
+  const termoAfastado = buscaAfastado.trim().toLocaleLowerCase("pt-BR");
+  const afastamentosFiltrados = afastamentos.filter(a => !termoAfastado || [a.colaboradorNome,a.cargo,a.tipo,a.regime].some(v => String(v || "").toLocaleLowerCase("pt-BR").includes(termoAfastado)));
   const selecionado = colaboradores.find(c => String(c.id) === String(form.colaboradorId));
   return <div className="leave-module">
     <div className="leave-heading"><div><h3>Controle de afastamentos</h3><p>Motivos conforme o regime de vínculo do colaborador.</p></div><button className="collab-button secondary" onClick={carregar}>Atualizar lista</button></div>
@@ -89,8 +92,9 @@ function AfastamentosTab() {
     </form>
     <div className="leave-list-panel">
       <div className="leave-list-heading"><div><strong>{historico ? "Histórico de afastamentos" : "Colaboradores atualmente afastados"}</strong><span>{historico ? "Registros encerrados, finalizados ou agendados" : "A data final é considerada o último dia efetivo; o retorno ocorre no dia seguinte."}</span></div><div className="collab-filter"><select value={historico ? "historico" : "atuais"} onChange={e=>setHistorico(e.target.value==="historico")}><option value="atuais">Afastados atualmente</option><option value="historico">Histórico</option></select><ChevronDown size={15}/></div></div>
+      <label className="collab-search leave-search"><Search size={15}/><input value={buscaAfastado} onChange={e=>setBuscaAfastado(e.target.value)} placeholder="Pesquisar colaborador, cargo ou motivo"/></label>
       <div className="collab-table-wrap"><table className="collab-table leave-table"><thead><tr><th>Colaborador</th><th>Regime</th><th>Motivo</th><th>Início</th><th>Último dia</th><th>Situação</th><th>Ação</th></tr></thead>
-      <tbody>{carregando ? <tr><td colSpan="7" className="collab-empty">Carregando afastamentos...</td></tr> : afastamentos.length===0 ? <tr><td colSpan="7" className="collab-empty">{historico ? "Nenhum registro no histórico." : "Nenhum colaborador afastado nesta data."}</td></tr> : afastamentos.map(a=><tr key={a.id}><td><strong>{a.colaboradorNome}</strong><small className="leave-cargo">{a.cargo}</small></td><td><span className="leave-regime">{a.regime}</span></td><td>{a.tipo}</td><td>{dataPt(a.dataInicio)}</td><td>{dataPt(a.dataFim)}</td><td><span className={a.ativo && a.vigente ? "collab-status inactive" : "collab-status active"}>{a.ativo && a.vigente ? "Afastado" : a.ativo && a.dataInicio > new Date().toISOString().slice(0,10) ? "Agendado" : "Encerrado"}</span></td><td>{!historico && <button className="collab-button secondary leave-end-button" onClick={()=>encerrar(a)}>Encerrar</button>}</td></tr>)}</tbody></table></div>
+      <tbody>{carregando ? <tr><td colSpan="7" className="collab-empty">Carregando afastamentos...</td></tr> : afastamentosFiltrados.length===0 ? <tr><td colSpan="7" className="collab-empty">{historico ? "Nenhum registro no histórico." : "Nenhum colaborador afastado nesta data."}</td></tr> : afastamentosFiltrados.map(a=><tr key={a.id}><td><strong>{a.colaboradorNome}</strong><small className="leave-cargo">{a.cargo}</small></td><td><span className="leave-regime">{a.regime}</span></td><td>{a.tipo}</td><td>{dataPt(a.dataInicio)}</td><td>{dataPt(a.dataFim)}</td><td><span className={a.ativo && a.vigente ? "collab-status inactive" : "collab-status active"}>{a.ativo && a.vigente ? "Afastado" : a.ativo && a.dataInicio > new Date().toISOString().slice(0,10) ? "Agendado" : "Encerrado"}</span></td><td>{!historico && <button className="collab-button secondary leave-end-button" onClick={()=>encerrar(a)}>Encerrar</button>}</td></tr>)}</tbody></table></div>
     </div>
     <p className="leave-legal-note">Os motivos são referências de classificação administrativa. A concessão, documentação, prazo e efeitos funcionais devem seguir a legislação, o ACT vigente e as normas internas aplicáveis. A lista de afastados considera o último dia informado como dia integral de afastamento.</p>
   </div>;
