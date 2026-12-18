@@ -134,9 +134,14 @@ export default function OverviewPage() {
       });
     }
 
+    const idsAtivos = new Set(dados.colaboradores.map(c => Number(c.id)));
+    const idsAfastados = new Set((dados.afastados || [])
+      .map(a => Number(a.colaboradorId))
+      .filter(id => idsAtivos.has(id)));
+
     return {
-      ativos: Math.max(0, dados.colaboradores.length - new Set((dados.afastados || []).map(a => Number(a.colaboradorId))).size),
-      afastados: new Set((dados.afastados || []).map(a => Number(a.colaboradorId))).size,
+      ativos: Math.max(0, idsAtivos.size - idsAfastados.size),
+      afastados: idsAfastados.size,
       realizados: treinamentosRealizados.length,
       presencas,
       taxa,
