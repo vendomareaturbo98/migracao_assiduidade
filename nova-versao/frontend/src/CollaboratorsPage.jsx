@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Check, ChevronDown, Edit2, FileSpreadsheet, Plus, RefreshCw, Search, ToggleLeft, ToggleRight, Trash2, Upload, UserRound, Users, X } from "lucide-react";
 import "./CollaboratorsPage.css";
 import { apiFetch } from "./lib/api.js";
+import { usePagination, Pagination } from "./Pagination.jsx";
 
 const API = import.meta.env.VITE_API_URL || "";
 const UNIDADES = ["UCM", "Infectologia", "CREDESH"];
@@ -73,6 +74,7 @@ function AfastamentosTab() {
 
   const termoAfastado = buscaAfastado.trim().toLocaleLowerCase("pt-BR");
   const afastamentosFiltrados = afastamentos.filter(a => !termoAfastado || [a.colaboradorNome,a.cargo,a.tipo,a.regime].some(v => String(v || "").toLocaleLowerCase("pt-BR").includes(termoAfastado)));
+  const paginaAfastamentos = usePagination(afastamentosFiltrados, `${historico}-${buscaAfastado}`);
   const selecionado = colaboradores.find(c => String(c.id) === String(form.colaboradorId));
   return <div className="leave-module">
     <div className="leave-heading"><div><h3>Controle de afastamentos</h3><p>Motivos conforme o regime de vínculo do colaborador.</p></div><button className="collab-button secondary" onClick={carregar}>Atualizar lista</button></div>
@@ -93,7 +95,8 @@ function AfastamentosTab() {
     <div className="leave-list-panel">
       <div className="leave-list-heading"><div><strong>{historico ? "Histórico de afastamentos" : "Colaboradores atualmente afastados"}</strong><span>{historico ? "Registros encerrados, finalizados ou agendados" : "A data final é considerada o último dia efetivo; o retorno ocorre no dia seguinte."}</span></div><div className="leave-list-controls"><div className="collab-filter"><select value={historico ? "historico" : "atuais"} onChange={e=>setHistorico(e.target.value==="historico")}><option value="atuais">Afastados atualmente</option><option value="historico">Histórico</option></select><ChevronDown size={15}/></div><label className="collab-search leave-search"><Search size={15}/><input value={buscaAfastado} onChange={e=>setBuscaAfastado(e.target.value)} placeholder="Pesquisar colaborador, cargo ou motivo"/></label></div></div>
       <div className="collab-table-wrap"><table className="collab-table leave-table"><thead><tr><th>Colaborador</th><th>Regime</th><th>Motivo</th><th>Início</th><th>Último dia</th><th>Situação</th><th>Ação</th></tr></thead>
-      <tbody>{carregando ? <tr><td colSpan="7" className="collab-empty">Carregando afastamentos...</td></tr> : afastamentosFiltrados.length===0 ? <tr><td colSpan="7" className="collab-empty">{historico ? "Nenhum registro no histórico." : "Nenhum colaborador afastado nesta data."}</td></tr> : afastamentosFiltrados.map(a=><tr key={a.id}><td><strong>{a.colaboradorNome}</strong><small className="leave-cargo">{a.cargo}</small></td><td><span className="leave-regime">{a.regime}</span></td><td>{a.tipo}</td><td>{dataPt(a.dataInicio)}</td><td>{dataPt(a.dataFim)}</td><td><span className={a.ativo && a.vigente ? "collab-status inactive" : "collab-status active"}>{a.ativo && a.vigente ? "Afastado" : a.ativo && a.dataInicio > new Date().toISOString().slice(0,10) ? "Agendado" : "Encerrado"}</span></td><td>{!historico && <button className="collab-button secondary leave-end-button" onClick={()=>encerrar(a)}>Encerrar</button>}</td></tr>)}</tbody></table></div>
+      <tbody>{carregando ? <tr><td colSpan="7" className="collab-empty">Carregando afastamentos...</td></tr> : afastamentosFiltrados.length===0 ? <tr><td colSpan="7" className="collab-empty">{historico ? "Nenhum registro no histórico." : "Nenhum colaborador afastado nesta data."}</td></tr> : paginaAfastamentos.items.map(a=><tr key={a.id}><td><strong>{a.colaboradorNome}</strong><small className="leave-cargo">{a.cargo}</small></td><td><span className="leave-regime">{a.regime}</span></td><td>{a.tipo}</td><td>{dataPt(a.dataInicio)}</td><td>{dataPt(a.dataFim)}</td><td><span className={a.ativo && a.vigente ? "collab-status inactive" : "collab-status active"}>{a.ativo && a.vigente ? "Afastado" : a.ativo && a.dataInicio > new Date().toISOString().slice(0,10) ? "Agendado" : "Encerrado"}</span></td><td>{!historico && <button className="collab-button secondary leave-end-button" onClick={()=>encerrar(a)}>Encerrar</button>}</td></tr>)}</tbody></table></div>
+      <Pagination page={paginaAfastamentos.page} total={afastamentosFiltrados.length} pageCount={paginaAfastamentos.pageCount} onPageChange={paginaAfastamentos.setPage}/>
     </div>
     <p className="leave-legal-note">Os motivos são referências de classificação administrativa. A concessão, documentação, prazo e efeitos funcionais devem seguir a legislação, o ACT vigente e as normas internas aplicáveis. A lista de afastados considera o último dia informado como dia integral de afastamento.</p>
   </div>;
@@ -140,6 +143,7 @@ export default function CollaboratorsPage() {
   const [confirmacaoExclusao, setConfirmacaoExclusao] = useState(null);
   const [excluindo, setExcluindo] = useState(false);
   const [abaInterna, setAbaInterna] = useState("colaboradores");
+  const paginaColaboradores = usePagination(filtrados, `${filtro}-${busca}-${areaSelecionada}-${especialidadeSelecionada}`);
   const fileRef = useRef(null);
 
   async function carregar() {
@@ -287,7 +291,7 @@ export default function CollaboratorsPage() {
           <tbody>
             {carregando ? <tr><td colSpan="5" className="collab-empty">Carregando colaboradores...</td></tr>
             : filtrados.length === 0 ? <tr><td colSpan="5" className="collab-empty">Nenhum colaborador encontrado.</td></tr>
-            : filtrados.map(c => <tr key={c.id}>
+            : paginaColaboradores.items.map(c => <tr key={c.id}>
               <td><div className="collab-person"><span className="collab-avatar"><UserRound size={16}/></span><strong>{c.nome}</strong></div></td>
               <td>{c.matricula || "—"}</td><td>{c.cargo || "—"}</td>
               <td><span className={`collab-status ${c.ativo ? "active" : "inactive"}`}>{c.ativo ? "Ativo" : "Inativo"}</span></td>
@@ -300,7 +304,8 @@ export default function CollaboratorsPage() {
           </tbody>
         </table>
       </div>
-      <div className="collab-table-footer"><span>Exibindo {filtrados.length} de {registros.length} registros</span><span>Inativar preserva o histórico</span></div>
+      <div className="collab-table-footer"><span>Exibindo ${paginaColaboradores.items.length} de ${filtrados.length} registros filtrados</span><span>Inativar preserva o histórico</span></div>
+      <Pagination page={paginaColaboradores.page} total={filtrados.length} pageCount={paginaColaboradores.pageCount} onPageChange={paginaColaboradores.setPage}/>
     </div>
 
     <div className="collab-panel import-panel">
