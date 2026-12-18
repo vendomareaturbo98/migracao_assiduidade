@@ -1,0 +1,36 @@
+ .list-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  color: #657187;
+  font-size: 12px;
+}
+.list-pagination-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.list-pagination-actions button {
+  border: 1px solid #dce2eb;
+  border-radius: 7px;
+  padding: 6px 9px;
+  background: #fff;
+  color: #40516a;
+  font: inherit;
+  cursor: pointer;
+}
+.list-pagination-actions button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+.list-pagination-actions span {
+  padding: 0 5px;
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .list-pagination { align-items: flex-start; }
+  .list-pagination-actions { width: 100%; justify-content: space-between; }
+}
