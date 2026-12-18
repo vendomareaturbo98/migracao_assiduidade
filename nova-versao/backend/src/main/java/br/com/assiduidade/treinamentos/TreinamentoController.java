@@ -38,6 +38,10 @@ public class TreinamentoController {
         return service.atualizar(id, request);
     }
 
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void excluir(@PathVariable Long id) { service.excluir(id); }
+
     @PatchMapping("/{id}/situacao")
     public TreinamentoResponse alterarSituacao(@PathVariable Long id,
                                                 @Valid @RequestBody SituacaoRequest request) {
