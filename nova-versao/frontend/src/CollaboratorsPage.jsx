@@ -143,7 +143,6 @@ export default function CollaboratorsPage() {
   const [confirmacaoExclusao, setConfirmacaoExclusao] = useState(null);
   const [excluindo, setExcluindo] = useState(false);
   const [abaInterna, setAbaInterna] = useState("colaboradores");
-  const paginaColaboradores = usePagination(filtrados, `${filtro}-${busca}-${areaSelecionada}-${especialidadeSelecionada}`);
   const fileRef = useRef(null);
 
   async function carregar() {
@@ -166,6 +165,8 @@ export default function CollaboratorsPage() {
       return correspondeBusca && correspondeArea;
     });
   }, [registros, busca, areaSelecionada, especialidadeSelecionada]);
+
+  const paginaColaboradores = usePagination(filtrados, `${filtro}-${busca}-${areaSelecionada}-${especialidadeSelecionada}`);
 
   function abrirNovo() { setEditando(null); setForm(vazio); setModal(true); }
   function abrirEdicao(c) { setEditando(c); setForm({ nome: c.nome, matricula: c.matricula || "", cargo: c.cargo || "", unidade: c.unidade || "", especialidade: c.especialidade || "" }); setModal(true); }
@@ -304,7 +305,7 @@ export default function CollaboratorsPage() {
           </tbody>
         </table>
       </div>
-      <div className="collab-table-footer"><span>Exibindo ${paginaColaboradores.items.length} de ${filtrados.length} registros filtrados</span><span>Inativar preserva o histórico</span></div>
+      <div className="collab-table-footer"><span>Exibindo {paginaColaboradores.items.length} de {filtrados.length} registros filtrados</span><span>Inativar preserva o histórico</span></div>
       <Pagination page={paginaColaboradores.page} total={filtrados.length} pageCount={paginaColaboradores.pageCount} onPageChange={paginaColaboradores.setPage}/>
     </div>
 
