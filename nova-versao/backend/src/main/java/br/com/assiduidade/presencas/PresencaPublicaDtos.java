@@ -31,6 +31,7 @@ public final class PresencaPublicaDtos {
     ) {}
     
     public record ConsultaResponse(
+        String nome,
         List<TreinamentoDisponivel> treinamentos
     ) {}
 }
