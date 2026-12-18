@@ -1,0 +1,50 @@
+name: Validar schema PostgreSQL
+
+on:
+  push:
+    branches:
+      - migracao-dados-railway-2026-12-18
+    paths:
+      - "nova-versao/backend/src/main/resources/schema.sql"
+      - ".github/workflows/validate-db-schema.yml"
+  pull_request:
+    branches:
+      - migracao-java-react-2026-11-13
+    paths:
+      - "nova-versao/backend/src/main/resources/schema.sql"
+      - ".github/workflows/validate-db-schema.yml"
+
+jobs:
+  schema:
+    name: Criar e validar estrutura no PostgreSQL 18
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: assiduidade_test
+          POSTGRES_USER: assiduidade
+          POSTGRES_PASSWORD: assiduidade_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U assiduidade -d assiduidade_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Aplicar schema
+        env:
+          PGPASSWORD: assiduidade_test
+        run: psql -v ON_ERROR_STOP=1 -h localhost -U assiduidade -d assiduidade_test -f nova-versao/backend/src/main/resources/schema.sql
+      - name: Confirmar que schema é idempotente
+        env:
+          PGPASSWORD: assiduidade_test
+        run: psql -v ON_ERROR_STOP=1 -h localhost -U assiduidade -d assiduidade_test -f nova-versao/backend/src/main/resources/schema.sql
+      - name: Conferir tabelas essenciais e relacionamentos
+        env:
+          PGPASSWORD: assiduidade_test
+        run: |
+          test "$(psql -At -h localhost -U assiduidade -d assiduidade_test -c "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")" -eq 8
+          test "$(psql -At -h localhost -U assiduidade -d assiduidade_test -c "SELECT count(*) FROM information_schema.table_constraints WHERE constraint_schema='public' AND constraint_type='FOREIGN KEY'")" -eq 8
